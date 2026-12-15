@@ -1,0 +1,32 @@
+name: Reusable Maven CI
+
+on:
+  workflow_call:
+    inputs:
+      java-version:
+        type: string
+        default: '21'
+      maven-args:
+        type: string
+        default: '-B clean test'
+      working-directory:
+        type: string
+        default: '.'
+
+jobs:
+  maven:
+    name: Maven (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java ${{ inputs.java-version }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ inputs.java-version }}
+          cache: maven
+
+      - name: Run Maven
+        working-directory: ${{ inputs.working-directory }}
+        run: mvn ${{ inputs.maven-args }}

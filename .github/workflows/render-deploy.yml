@@ -1,0 +1,35 @@
+name: Reusable Render Deploy
+
+on:
+  workflow_call:
+    inputs:
+      service-name:
+        type: string
+        required: true
+      ref:
+        type: string
+        default: ''
+    secrets:
+      deploy-hook-url:
+        required: false
+
+jobs:
+  deploy:
+    name: Deploy (${{ inputs.service-name }})
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render Deploy Hook
+        env:
+          HOOK_URL: ${{ secrets.deploy-hook-url }}
+          SERVICE_NAME: ${{ inputs.service-name }}
+          DEPLOY_REF: ${{ inputs.ref }}
+        run: |
+          if [ -z "$HOOK_URL" ]; then
+            echo "::warning::Deploy hook secret not set for ${SERVICE_NAME}; skipping trigger"
+            exit 0
+          fi
+          if [ -n "$DEPLOY_REF" ]; then
+            curl -fsS -X POST "${HOOK_URL}?ref=${DEPLOY_REF}"
+          else
+            curl -fsS -X POST "$HOOK_URL"
+          fi

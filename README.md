@@ -35,8 +35,13 @@ npm run dev
 
 ## CI/CD & Render Deployment (GHCR)
 
-- **Workflow**: [`.github/workflows/ci-cd.yml`](./.github/workflows/ci-cd.yml) runs Maven tests (`mvn -B clean test`) and frontend lint/build (`oxlint`, `tsc -b && vite build`) on PRs and pushes to `main`.
-- **Registry & Blueprint**: On `main`, CI builds and pushes `fintech-expense-tracker` and `fintech-wallet-engine` images to `ghcr.io/shaikaleemahamed123/spring-dev/...:latest`, and [render.yaml](./render.yaml) switches both backends to `runtime: image` (`fintech-console-ui` stays `runtime: static` on CDN with `autoDeployTrigger: off`).
+- **Reusable Workflows** (`.github/workflows/`):
+  - [`maven-ci.yml`](./.github/workflows/maven-ci.yml): Generic Maven test/build workflow (`java-version`, `maven-args`, `working-directory`).
+  - [`node-ci.yml`](./.github/workflows/node-ci.yml): Generic Node install/lint/test/build workflow (`node-version`, `working-directory`, `lint-script`, `test-script`, `build-script`).
+  - [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml): Generic Docker Buildx build & push to `ghcr.io/<owner>/<repo>/<image-name>`.
+  - [`render-deploy.yml`](./.github/workflows/render-deploy.yml): Generic Render Deploy Hook trigger (`service-name`, `deploy-hook-url` secret).
+- **Service Pipelines** (path-filtered): [`expense-tracker.yml`](./.github/workflows/expense-tracker.yml), [`wallet-engine.yml`](./.github/workflows/wallet-engine.yml), and [`fintech-ui.yml`](./.github/workflows/fintech-ui.yml).
+- **Blueprint**: [render.yaml](./render.yaml) pulls `fintech-expense-tracker` and `fintech-wallet-engine` from GHCR (`runtime: image`) and deploys `fintech-console-ui` (`runtime: static`, `autoDeployTrigger: off`) via CI deploy hook.
 - **One-time setup after first CI run**:
   1. In GitHub **Packages**, set the two `fintech-expense-tracker` / `fintech-wallet-engine` packages to **Public** (or add a Render Registry Credential in `render.yaml`).
   2. In Render **Settings -> Deploy Hook** for each service, copy the hook URL into GitHub **Settings -> Secrets and variables -> Actions** as `RENDER_EXPENSE_DEPLOY_HOOK`, `RENDER_WALLET_DEPLOY_HOOK`, and `RENDER_UI_DEPLOY_HOOK`.

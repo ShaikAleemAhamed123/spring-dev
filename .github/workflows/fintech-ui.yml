@@ -1,0 +1,34 @@
+name: Fintech Console UI
+
+on:
+  pull_request:
+    paths:
+      - 'fintech-ui/**'
+      - '.github/workflows/node-ci.yml'
+      - '.github/workflows/fintech-ui.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'fintech-ui/**'
+      - '.github/workflows/node-ci.yml'
+      - '.github/workflows/render-deploy.yml'
+      - '.github/workflows/fintech-ui.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/node-ci.yml
+    with:
+      working-directory: fintech-ui
+
+  deploy:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/render-deploy.yml
+    with:
+      service-name: fintech-console-ui
+      ref: ${{ github.sha }}
+    secrets:
+      deploy-hook-url: ${{ secrets.RENDER_UI_DEPLOY_HOOK }}

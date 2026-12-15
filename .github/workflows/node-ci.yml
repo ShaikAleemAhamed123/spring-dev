@@ -1,0 +1,53 @@
+name: Reusable Node CI
+
+on:
+  workflow_call:
+    inputs:
+      node-version:
+        type: string
+        default: '22'
+      working-directory:
+        type: string
+        default: '.'
+      lint-script:
+        type: string
+        default: 'lint'
+      test-script:
+        type: string
+        default: ''
+      build-script:
+        type: string
+        default: 'build'
+
+jobs:
+  node:
+    name: Node (${{ inputs.working-directory }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node ${{ inputs.node-version }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ inputs.node-version }}
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+
+      - name: Install dependencies
+        working-directory: ${{ inputs.working-directory }}
+        run: npm ci
+
+      - name: Lint
+        if: inputs.lint-script != ''
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run ${{ inputs.lint-script }}
+
+      - name: Test
+        if: inputs.test-script != ''
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run ${{ inputs.test-script }}
+
+      - name: Build
+        if: inputs.build-script != ''
+        working-directory: ${{ inputs.working-directory }}
+        run: npm run ${{ inputs.build-script }}

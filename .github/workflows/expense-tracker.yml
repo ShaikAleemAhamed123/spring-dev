@@ -1,0 +1,47 @@
+name: Expense Tracker (01)
+
+on:
+  pull_request:
+    paths:
+      - 'pom.xml'
+      - 'common/**'
+      - '01-junior-expense-tracker/**'
+      - '.github/workflows/maven-ci.yml'
+      - '.github/workflows/expense-tracker.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'pom.xml'
+      - 'common/**'
+      - '01-junior-expense-tracker/**'
+      - '.github/workflows/maven-ci.yml'
+      - '.github/workflows/docker-ghcr.yml'
+      - '.github/workflows/render-deploy.yml'
+      - '.github/workflows/expense-tracker.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    uses: ./.github/workflows/maven-ci.yml
+    with:
+      maven-args: '-B -pl 01-junior-expense-tracker -am clean test'
+
+  image:
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/docker-ghcr.yml
+    with:
+      image-name: fintech-expense-tracker
+      dockerfile: 01-junior-expense-tracker/Dockerfile
+
+  deploy:
+    needs: image
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/render-deploy.yml
+    with:
+      service-name: fintech-expense-tracker
+    secrets:
+      deploy-hook-url: ${{ secrets.RENDER_EXPENSE_DEPLOY_HOOK }}
