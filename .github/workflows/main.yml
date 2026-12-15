@@ -1,0 +1,173 @@
+name: Monorepo Pipeline
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  discover:
+    name: Discover Projects
+    runs-on: ubuntu-latest
+    outputs:
+      maven_services: ${{ steps.scan.outputs.maven_services }}
+      has_maven: ${{ steps.scan.outputs.has_maven }}
+      node_services: ${{ steps.scan.outputs.node_services }}
+      has_node: ${{ steps.scan.outputs.has_node }}
+      docker_services: ${{ steps.scan.outputs.docker_services }}
+      has_docker: ${{ steps.scan.outputs.has_docker }}
+      static_services: ${{ steps.scan.outputs.static_services }}
+      has_static: ${{ steps.scan.outputs.has_static }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - id: scan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          BEFORE_SHA: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          ruby -rjson -ryaml -e '
+            event = ENV.fetch("EVENT_NAME")
+            base_ref = ENV["BASE_REF"].to_s
+            before_sha = ENV["BEFORE_SHA"].to_s
+            head_sha = ENV["HEAD_SHA"].to_s
+
+            maven_modules = []
+            if File.exist?("pom.xml")
+              pom_xml = File.read("pom.xml").gsub(/<!--.*?-->/m, "")
+              maven_modules = pom_xml.scan(%r{<module>([^<]+)</module>}).flatten.map(&:strip)
+            end
+            standalone_poms = Dir.glob("*/pom.xml").map { |p| File.dirname(p) }
+            all_maven = (maven_modules + standalone_poms).uniq.select { |d| File.exist?(File.join(d, "pom.xml")) }
+
+            all_node = Dir.glob("*/package.json").map { |p| File.dirname(p) }.uniq.sort
+
+            render_cfg = File.exist?("render.yaml") ? YAML.load_file("render.yaml") : {}
+            render_services = Array(render_cfg["services"])
+
+            def service_folder(svc)
+              return svc["rootDir"] if svc["rootDir"] && !svc["rootDir"].empty?
+              return File.dirname(svc["dockerfilePath"]).sub(%r{\A\./}, "") if svc["dockerfilePath"]
+              return svc.dig("image", "url").split(":").first.split("/").last if svc.dig("image", "url")
+              svc["name"]
+            end
+
+            static_folders = render_services.select { |s| s["runtime"] == "static" }.map { |s| service_folder(s) }
+            image_folders = render_services.select { |s| %w[image docker].include?(s["runtime"]) }.map { |s| service_folder(s) }
+
+            changed = []
+            if event == "pull_request" && !base_ref.empty?
+              changed = `git diff --name-only "origin/#{base_ref}...HEAD" 2>/dev/null`.lines.map(&:strip)
+            elsif !before_sha.empty? && before_sha !~ /\A0+\z/
+              changed = `git diff --name-only "#{before_sha}" "#{head_sha}" 2>/dev/null`.lines.map(&:strip)
+            end
+
+            full_scan = changed.empty? || changed.any? { |f| f == "pom.xml" || f == "render.yaml" || f.start_with?(".github/workflows/") }
+            shared_java = full_scan || changed.any? { |f| f.start_with?("common/") }
+
+            selected_maven = shared_java ? all_maven : all_maven.select { |m| changed.any? { |f| f.start_with?("#{m}/") } }
+            selected_node = full_scan ? all_node : all_node.select { |n| changed.any? { |f| f.start_with?("#{n}/") } }
+
+            selected_docker = (selected_maven + selected_node).uniq.select do |dir|
+              File.exist?(File.join(dir, "Dockerfile")) && (image_folders.empty? || image_folders.include?(dir))
+            end
+            selected_static = selected_node.select { |dir| static_folders.include?(dir) }
+
+            outputs = {
+              "maven_services" => JSON.generate(selected_maven),
+              "has_maven" => (!selected_maven.empty?).to_s,
+              "node_services" => JSON.generate(selected_node),
+              "has_node" => (!selected_node.empty?).to_s,
+              "docker_services" => JSON.generate(selected_docker),
+              "has_docker" => (!selected_docker.empty?).to_s,
+              "static_services" => JSON.generate(selected_static),
+              "has_static" => (!selected_static.empty?).to_s
+            }
+            File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |f|
+              outputs.each { |k, v| f.puts("#{k}=#{v}") }
+            end
+            puts JSON.pretty_generate(outputs)
+          '
+
+  maven-ci:
+    needs: discover
+    if: needs.discover.outputs.has_maven == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.discover.outputs.maven_services) }}
+    uses: ./.github/workflows/maven-ci.yml
+    with:
+      service: ${{ matrix.service }}
+
+  node-ci:
+    needs: discover
+    if: needs.discover.outputs.has_node == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.discover.outputs.node_services) }}
+    uses: ./.github/workflows/node-ci.yml
+    with:
+      service: ${{ matrix.service }}
+
+  docker-ghcr:
+    needs: [discover, maven-ci, node-ci]
+    if: >-
+      !cancelled() &&
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.discover.result == 'success' &&
+      needs.discover.outputs.has_docker == 'true' &&
+      (needs.maven-ci.result == 'success' || needs.maven-ci.result == 'skipped') &&
+      (needs.node-ci.result == 'success' || needs.node-ci.result == 'skipped')
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.discover.outputs.docker_services) }}
+    uses: ./.github/workflows/docker-ghcr.yml
+    with:
+      service: ${{ matrix.service }}
+
+  deploy-docker:
+    needs: [discover, docker-ghcr]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.discover.outputs.has_docker == 'true' &&
+      needs.docker-ghcr.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.discover.outputs.docker_services) }}
+    uses: ./.github/workflows/render-deploy.yml
+    with:
+      service: ${{ matrix.service }}
+      image-tag: ${{ github.sha }}
+    secrets: inherit
+
+  deploy-static:
+    needs: [discover, node-ci]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      needs.discover.outputs.has_static == 'true' &&
+      needs.node-ci.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJson(needs.discover.outputs.static_services) }}
+    uses: ./.github/workflows/render-deploy.yml
+    with:
+      service: ${{ matrix.service }}
+      image-tag: ${{ github.sha }}
+    secrets: inherit

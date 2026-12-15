@@ -1,27 +1,28 @@
-name: Reusable Node CI
+name: Node CI
 
 on:
   workflow_call:
     inputs:
+      service:
+        description: 'Folder path containing package.json (e.g. fintech-ui)'
+        type: string
+        required: true
       node-version:
         type: string
         default: '22'
-      working-directory:
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Folder path containing package.json (e.g. fintech-ui)'
         type: string
-        default: '.'
-      lint-script:
+        required: true
+      node-version:
         type: string
-        default: 'lint'
-      test-script:
-        type: string
-        default: ''
-      build-script:
-        type: string
-        default: 'build'
+        default: '22'
 
 jobs:
   node:
-    name: Node (${{ inputs.working-directory }})
+    name: Node (${{ inputs.service }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -31,23 +32,14 @@ jobs:
         with:
           node-version: ${{ inputs.node-version }}
           cache: npm
-          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+          cache-dependency-path: ${{ inputs.service }}/package-lock.json
 
-      - name: Install dependencies
-        working-directory: ${{ inputs.working-directory }}
-        run: npm ci
-
-      - name: Lint
-        if: inputs.lint-script != ''
-        working-directory: ${{ inputs.working-directory }}
-        run: npm run ${{ inputs.lint-script }}
-
-      - name: Test
-        if: inputs.test-script != ''
-        working-directory: ${{ inputs.working-directory }}
-        run: npm run ${{ inputs.test-script }}
-
-      - name: Build
-        if: inputs.build-script != ''
-        working-directory: ${{ inputs.working-directory }}
-        run: npm run ${{ inputs.build-script }}
+      - name: Install, lint, test, and build
+        working-directory: ${{ inputs.service }}
+        run: |
+          npm ci
+          for script in lint test build; do
+            if node -e "const p=require('./package.json'); process.exit(p.scripts && p.scripts['$script'] ? 0 : 1)"; then
+              npm run "$script"
+            fi
+          done

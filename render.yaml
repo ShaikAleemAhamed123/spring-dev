@@ -4,7 +4,7 @@ services:
     runtime: image
     plan: free
     image:
-      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-expense-tracker:latest
+      url: ghcr.io/shaikaleemahamed123/spring-dev/01-junior-expense-tracker:latest
     healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -19,7 +19,7 @@ services:
     runtime: image
     plan: free
     image:
-      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-wallet-engine:latest
+      url: ghcr.io/shaikaleemahamed123/spring-dev/02-mid-sde2-fintech-wallet:latest
     healthCheckPath: /api/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE

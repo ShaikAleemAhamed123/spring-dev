@@ -1,35 +1,91 @@
-name: Reusable Render Deploy
+name: Render Deploy
 
 on:
   workflow_call:
     inputs:
-      service-name:
+      service:
+        description: 'Service folder path or Render service name'
         type: string
         required: true
-      ref:
+      image-tag:
+        description: 'Optional image tag or git SHA to deploy'
         type: string
         default: ''
-    secrets:
-      deploy-hook-url:
-        required: false
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Service folder path or Render service name'
+        type: string
+        required: true
+      image-tag:
+        description: 'Optional image tag or git SHA to deploy'
+        type: string
+        default: ''
 
 jobs:
   deploy:
-    name: Deploy (${{ inputs.service-name }})
+    name: Render (${{ inputs.service }})
     runs-on: ubuntu-latest
     steps:
-      - name: Trigger Render Deploy Hook
+      - uses: actions/checkout@v4
+
+      - name: Trigger Render deployment via Render API
         env:
-          HOOK_URL: ${{ secrets.deploy-hook-url }}
-          SERVICE_NAME: ${{ inputs.service-name }}
-          DEPLOY_REF: ${{ inputs.ref }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          INPUT_SERVICE: ${{ inputs.service }}
+          IMAGE_TAG: ${{ inputs.image-tag }}
+          HEAD_SHA: ${{ github.sha }}
         run: |
-          if [ -z "$HOOK_URL" ]; then
-            echo "::warning::Deploy hook secret not set for ${SERVICE_NAME}; skipping trigger"
+          if [ -z "$RENDER_API_KEY" ]; then
+            echo "::warning::RENDER_API_KEY secret not set; skipping Render deploy for ${INPUT_SERVICE}"
             exit 0
           fi
-          if [ -n "$DEPLOY_REF" ]; then
-            curl -fsS -X POST "${HOOK_URL}?ref=${DEPLOY_REF}"
-          else
-            curl -fsS -X POST "$HOOK_URL"
-          fi
+          ruby -ryaml -rjson -rnet/http -ruri -e '
+            input = ENV.fetch("INPUT_SERVICE")
+            tag = ENV["IMAGE_TAG"].to_s
+            sha = ENV.fetch("HEAD_SHA")
+            api_key = ENV.fetch("RENDER_API_KEY")
+
+            svc_cfg = nil
+            if File.exist?("render.yaml")
+              services = Array(YAML.load_file("render.yaml")["services"])
+              svc_cfg = services.find do |s|
+                s["name"] == input ||
+                  s["rootDir"] == input ||
+                  (s["dockerfilePath"] && s["dockerfilePath"].sub(%r{\A\./}, "").start_with?("#{input}/")) ||
+                  (s.dig("image", "url") && s.dig("image", "url").split(":").first.end_with?("/#{input.downcase}"))
+              end
+            end
+
+            target_name = svc_cfg ? svc_cfg["name"] : input
+            uri = URI("https://api.render.com/v1/services?name=#{URI.encode_www_form_component(target_name)}&limit=20")
+            req = Net::HTTP::Get.new(uri)
+            req["Authorization"] = "Bearer #{api_key}"
+            req["Accept"] = "application/json"
+
+            res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(req) }
+            abort("Render API list failed (#{res.code}): #{res.body}") unless res.is_a?(Net::HTTPSuccess)
+
+            match = JSON.parse(res.body).find { |item| item.dig("service", "name") == target_name }
+            abort("Render service not found: #{target_name}") unless match
+            service_id = match.dig("service", "id")
+
+            payload = {}
+            if svc_cfg && svc_cfg["runtime"] == "image" && svc_cfg.dig("image", "url")
+              base_img = svc_cfg.dig("image", "url").split(":").first
+              payload["imageUrl"] = "#{base_img}:#{tag.empty? ? 'latest' : tag}"
+            elsif !tag.empty?
+              payload["commitId"] = tag
+            end
+
+            deploy_uri = URI("https://api.render.com/v1/services/#{service_id}/deploys")
+            post = Net::HTTP::Post.new(deploy_uri)
+            post["Authorization"] = "Bearer #{api_key}"
+            post["Content-Type"] = "application/json"
+            post["Accept"] = "application/json"
+            post.body = JSON.generate(payload)
+
+            deploy_res = Net::HTTP.start(deploy_uri.hostname, deploy_uri.port, use_ssl: true) { |http| http.request(post) }
+            abort("Render deploy failed (#{deploy_res.code}): #{deploy_res.body}") unless deploy_res.is_a?(Net::HTTPSuccess)
+            puts "Triggered Render deploy for #{target_name} (#{service_id}): #{deploy_res.body}"
+          '

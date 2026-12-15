@@ -1,21 +1,34 @@
-name: Reusable Maven CI
+name: Maven CI
 
 on:
   workflow_call:
     inputs:
+      service:
+        description: 'Folder/module path (e.g. 01-junior-expense-tracker) or . for root'
+        type: string
+        default: '.'
       java-version:
         type: string
         default: '21'
-      maven-args:
+      maven-goal:
         type: string
-        default: '-B clean test'
-      working-directory:
+        default: 'clean test'
+  workflow_dispatch:
+    inputs:
+      service:
+        description: 'Folder/module path (e.g. 01-junior-expense-tracker) or . for root'
         type: string
         default: '.'
+      java-version:
+        type: string
+        default: '21'
+      maven-goal:
+        type: string
+        default: 'clean test'
 
 jobs:
   maven:
-    name: Maven (${{ inputs.working-directory }})
+    name: Maven (${{ inputs.service }})
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,5 +41,14 @@ jobs:
           cache: maven
 
       - name: Run Maven
-        working-directory: ${{ inputs.working-directory }}
-        run: mvn ${{ inputs.maven-args }}
+        env:
+          SERVICE: ${{ inputs.service }}
+          MAVEN_GOAL: ${{ inputs.maven-goal }}
+        run: |
+          if [ -z "$SERVICE" ] || [ "$SERVICE" = "." ]; then
+            mvn -B $MAVEN_GOAL
+          elif [ -f pom.xml ] && grep -q "<module>${SERVICE}</module>" pom.xml; then
+            mvn -B -pl "$SERVICE" -am $MAVEN_GOAL
+          else
+            mvn -B -f "${SERVICE}/pom.xml" $MAVEN_GOAL
+          fi
