@@ -11,6 +11,10 @@ on:
         description: 'Optional image tag or git SHA to deploy'
         type: string
         default: ''
+      secret-keys:
+        description: 'Optional comma-separated GitHub Secret names to sync to Render env vars'
+        type: string
+        default: ''
   workflow_dispatch:
     inputs:
       service:
@@ -21,6 +25,10 @@ on:
         description: 'Optional image tag or git SHA to deploy'
         type: string
         default: ''
+      secret-keys:
+        description: 'Optional comma-separated GitHub Secret names to sync to Render env vars'
+        type: string
+        default: ''
 
 jobs:
   deploy:
@@ -29,12 +37,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Trigger Render deployment via Render API
+      - name: Sync secrets and trigger Render deployment
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          SECRETS_JSON: ${{ toJSON(secrets) }}
           INPUT_SERVICE: ${{ inputs.service }}
           IMAGE_TAG: ${{ inputs.image-tag }}
-          HEAD_SHA: ${{ github.sha }}
+          SECRET_KEYS: ${{ inputs.secret-keys }}
         run: |
           if [ -z "$RENDER_API_KEY" ]; then
             echo "::warning::RENDER_API_KEY secret not set; skipping Render deploy for ${INPUT_SERVICE}"
@@ -43,8 +52,28 @@ jobs:
           ruby -ryaml -rjson -rnet/http -ruri -e '
             input = ENV.fetch("INPUT_SERVICE")
             tag = ENV["IMAGE_TAG"].to_s
-            sha = ENV.fetch("HEAD_SHA")
             api_key = ENV.fetch("RENDER_API_KEY")
+            gh_secrets = JSON.parse(ENV.fetch("SECRETS_JSON"))
+            explicit_keys = ENV["SECRET_KEYS"].to_s.split(",").map(&:strip).reject(&:empty?)
+
+            def render_request(method, path, api_key, body = nil)
+              uri = URI("https://api.render.com/v1#{path}")
+              klass = case method
+                      when :get then Net::HTTP::Get
+                      when :post then Net::HTTP::Post
+                      when :put then Net::HTTP::Put
+                      end
+              req = klass.new(uri)
+              req["Authorization"] = "Bearer #{api_key}"
+              req["Accept"] = "application/json"
+              if body
+                req["Content-Type"] = "application/json"
+                req.body = JSON.generate(body)
+              end
+              res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(req) }
+              abort("Render API #{method.upcase} #{path} failed (#{res.code}): #{res.body}") unless res.is_a?(Net::HTTPSuccess)
+              JSON.parse(res.body)
+            end
 
             svc_cfg = nil
             if File.exist?("render.yaml")
@@ -58,34 +87,37 @@ jobs:
             end
 
             target_name = svc_cfg ? svc_cfg["name"] : input
-            uri = URI("https://api.render.com/v1/services?name=#{URI.encode_www_form_component(target_name)}&limit=20")
-            req = Net::HTTP::Get.new(uri)
-            req["Authorization"] = "Bearer #{api_key}"
-            req["Accept"] = "application/json"
-
-            res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(req) }
-            abort("Render API list failed (#{res.code}): #{res.body}") unless res.is_a?(Net::HTTPSuccess)
-
-            match = JSON.parse(res.body).find { |item| item.dig("service", "name") == target_name }
+            encoded = URI.encode_www_form_component(target_name)
+            list = render_request(:get, "/services?name=#{encoded}&limit=20", api_key)
+            match = list.find { |item| item.dig("service", "name") == target_name }
             abort("Render service not found: #{target_name}") unless match
             service_id = match.dig("service", "id")
+
+            # Sync any secrets declared as `sync: false` in render.yaml or passed via secret-keys
+            sync_false_keys = svc_cfg ? Array(svc_cfg["envVars"]).select { |e| e["sync"] == false }.map { |e| e["key"] } : []
+            keys_to_sync = (sync_false_keys + explicit_keys).uniq.select { |k| gh_secrets[k] && !gh_secrets[k].empty? }
+
+            unless keys_to_sync.empty?
+              existing = render_request(:get, "/services/#{service_id}/env-vars?limit=100", api_key)
+              merged = {}
+              existing.each do |item|
+                ev = item["envVar"] || item
+                merged[ev["key"]] = ev["value"] if ev["key"]
+              end
+              keys_to_sync.each { |k| merged[k] = gh_secrets[k] }
+              payload_env = merged.map { |k, v| { "key" => k, "value" => v } }
+              render_request(:put, "/services/#{service_id}/env-vars", api_key, payload_env)
+              puts "Synced #{keys_to_sync.size} secret env var(s) to #{target_name}: #{keys_to_sync.join(", ")}"
+            end
 
             payload = {}
             if svc_cfg && svc_cfg["runtime"] == "image" && svc_cfg.dig("image", "url")
               base_img = svc_cfg.dig("image", "url").split(":").first
-              payload["imageUrl"] = "#{base_img}:#{tag.empty? ? 'latest' : tag}"
+              payload["imageUrl"] = "#{base_img}:#{tag.empty? ? "latest" : tag}"
             elsif !tag.empty?
               payload["commitId"] = tag
             end
 
-            deploy_uri = URI("https://api.render.com/v1/services/#{service_id}/deploys")
-            post = Net::HTTP::Post.new(deploy_uri)
-            post["Authorization"] = "Bearer #{api_key}"
-            post["Content-Type"] = "application/json"
-            post["Accept"] = "application/json"
-            post.body = JSON.generate(payload)
-
-            deploy_res = Net::HTTP.start(deploy_uri.hostname, deploy_uri.port, use_ssl: true) { |http| http.request(post) }
-            abort("Render deploy failed (#{deploy_res.code}): #{deploy_res.body}") unless deploy_res.is_a?(Net::HTTPSuccess)
-            puts "Triggered Render deploy for #{target_name} (#{service_id}): #{deploy_res.body}"
+            deploy_res = render_request(:post, "/services/#{service_id}/deploys", api_key, payload)
+            puts "Triggered Render deploy for #{target_name} (#{service_id}): deploy #{deploy_res["id"]}"
           '
