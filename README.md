@@ -40,7 +40,7 @@ npm run dev
   - [`node-ci.yml`](./.github/workflows/node-ci.yml): Runs `npm ci` plus `lint`, `test`, and `build` scripts present in `<service>/package.json`.
   - [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml): Builds `<service>/Dockerfile` and pushes `ghcr.io/<owner>/<repo>/<service>:latest` and `:<sha>`.
   - [`render-deploy.yml`](./.github/workflows/render-deploy.yml): Resolves a folder or Render service name via [render.yaml](./render.yaml) and triggers deployment via the Render REST API using `RENDER_API_KEY`.
-- **Dynamic Monorepo Pipeline** ([`main.yml`](./.github/workflows/main.yml)): Automatically discovers changed Maven modules, Node folders, Docker images, and Render static sites from `pom.xml`, `*/package.json`, `*/Dockerfile`, and `render.yaml` — new projects added to the repo run automatically with zero workflow changes.
+- **Manual Pipeline (`workflow_dispatch` only)** ([`main.yml`](./.github/workflows/main.yml)): No automatic push/PR triggers. Trigger manually from GitHub Actions (`Run workflow`) for `all` or a specific folder name (`01-junior-expense-tracker`, `fintech-ui`, etc.), with an optional `deploy` toggle.
 - **One-time setup**: Add `RENDER_API_KEY` in GitHub **Settings -> Secrets and variables -> Actions**, set the new GHCR backend packages to **Public** (or configure Render Registry Credentials), and sync [render.yaml](./render.yaml) on Render.
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
