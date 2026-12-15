@@ -1,9 +1,10 @@
 services:
   - type: web
     name: fintech-expense-tracker
-    runtime: docker
+    runtime: image
     plan: free
-    dockerfilePath: 01-junior-expense-tracker/Dockerfile
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-expense-tracker:latest
     healthCheckPath: /actuator/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -15,9 +16,10 @@ services:
 
   - type: web
     name: fintech-wallet-engine
-    runtime: docker
+    runtime: image
     plan: free
-    dockerfilePath: 02-mid-sde2-fintech-wallet/Dockerfile
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-wallet-engine:latest
     healthCheckPath: /api/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
@@ -33,6 +35,7 @@ services:
     rootDir: fintech-ui
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
+    autoDeployTrigger: off
     routes:
       - type: rewrite
         source: /*

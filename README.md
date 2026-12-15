@@ -33,6 +33,15 @@ cd ~/dev/fintech-ui
 npm run dev
 ```
 
+## CI/CD & Render Deployment (GHCR)
+
+- **Workflow**: [`.github/workflows/ci-cd.yml`](./.github/workflows/ci-cd.yml) runs Maven tests (`mvn -B clean test`) and frontend lint/build (`oxlint`, `tsc -b && vite build`) on PRs and pushes to `main`.
+- **Registry & Blueprint**: On `main`, CI builds and pushes `fintech-expense-tracker` and `fintech-wallet-engine` images to `ghcr.io/shaikaleemahamed123/spring-dev/...:latest`, and [render.yaml](./render.yaml) switches both backends to `runtime: image` (`fintech-console-ui` stays `runtime: static` on CDN with `autoDeployTrigger: off`).
+- **One-time setup after first CI run**:
+  1. In GitHub **Packages**, set the two `fintech-expense-tracker` / `fintech-wallet-engine` packages to **Public** (or add a Render Registry Credential in `render.yaml`).
+  2. In Render **Settings -> Deploy Hook** for each service, copy the hook URL into GitHub **Settings -> Secrets and variables -> Actions** as `RENDER_EXPENSE_DEPLOY_HOOK`, `RENDER_WALLET_DEPLOY_HOOK`, and `RENDER_UI_DEPLOY_HOOK`.
+  3. In Render **Blueprint -> Manual Sync / Apply**, sync the updated `render.yaml`.
+
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 
 1. **`@Transactional` self-invocation pitfall**: Demonstrated & tested in `TransactionalPitfallTest` and `TransferService` (`this.internalMethod()` bypasses the Spring AOP proxy vs. injecting a separate bean / proxy).
