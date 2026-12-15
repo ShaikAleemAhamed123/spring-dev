@@ -16,8 +16,8 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/01-junior-expense-tracker:latest
     healthCheckPath: /actuator/health
-    envVarGroups:
-      - fintech-backend-public
+    envVars:
+      - fromGroup: fintech-backend-public
 
   - type: web
     name: fintech-wallet-engine
@@ -26,8 +26,8 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/02-mid-sde2-fintech-wallet:latest
     healthCheckPath: /api/health
-    envVarGroups:
-      - fintech-backend-public
+    envVars:
+      - fromGroup: fintech-backend-public
 
   - type: web
     name: fintech-console-ui
@@ -35,7 +35,7 @@ services:
     rootDir: fintech-ui
     buildCommand: npm ci && npm run build
     staticPublishPath: dist
-    autoDeployTrigger: off
+    autoDeployTrigger: 'off'
     routes:
       - type: rewrite
         source: /*

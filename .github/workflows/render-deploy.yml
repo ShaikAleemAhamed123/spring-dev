@@ -76,8 +76,11 @@ jobs:
             end
 
             svc_cfg = nil
+            env_groups = {}
             if File.exist?("render.yaml")
-              services = Array(YAML.load_file("render.yaml")["services"])
+              blueprint = YAML.load_file("render.yaml") || {}
+              Array(blueprint["envVarGroups"]).each { |g| env_groups[g["name"]] = Array(g["envVars"]) if g["name"] }
+              services = Array(blueprint["services"])
               svc_cfg = services.find do |s|
                 s["name"] == input ||
                   s["rootDir"] == input ||
@@ -93,8 +96,9 @@ jobs:
             abort("Render service not found: #{target_name}") unless match
             service_id = match.dig("service", "id")
 
-            # Sync any secrets declared as `sync: false` in render.yaml or passed via secret-keys
-            sync_false_keys = svc_cfg ? Array(svc_cfg["envVars"]).select { |e| e["sync"] == false }.map { |e| e["key"] } : []
+            # Sync any secrets declared as `sync: false` in render.yaml (inline or via fromGroup) or passed via secret-keys
+            svc_env_vars = svc_cfg ? Array(svc_cfg["envVars"]).flat_map { |e| e["fromGroup"] ? Array(env_groups[e["fromGroup"]]) : [e] } : []
+            sync_false_keys = svc_env_vars.select { |e| e["sync"] == false }.map { |e| e["key"] }
             keys_to_sync = (sync_false_keys + explicit_keys).uniq.select { |k| gh_secrets[k] && !gh_secrets[k].empty? }
 
             unless keys_to_sync.empty?
