@@ -1,0 +1,5 @@
+com.fintech.common.auth.config.CommonAuthAutoConfiguration
+com.fintech.common.auth.config.ManagementSecurityConfig
+com.fintech.common.auth.config.NoAuthSecurityConfig
+com.fintech.common.auth.config.TestAuthSecurityConfig
+com.fintech.common.auth.config.GoogleOAuthSecurityConfig

@@ -1,0 +1,50 @@
+spring:
+  application:
+    name: mid-sde2-fintech-wallet
+
+  # Explicitly select a profile at startup (-Dspring.profiles.active=...):
+  #   no-auth (dev), test-auth (perf), or auth (uat/prd)
+  profiles:
+    group:
+      dev: no-auth
+      perf: test-auth
+      uat: auth
+      prd: auth
+
+  datasource:
+    url: jdbc:h2:mem:walletdb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+    hikari:
+      pool-name: FintechHikariPool
+      # Keep pool small & fail-fast: DB connections << Tomcat worker threads
+      maximum-pool-size: 10
+      minimum-idle: 5
+      connection-timeout: 2000
+      leak-detection-threshold: 3000
+
+  jpa:
+    # CRITICAL SDE-2 SETTING: prevent lazy-loading in controllers (keeps DB connections short-lived)
+    open-in-view: false
+    hibernate:
+      ddl-auto: create-drop
+    properties:
+      hibernate:
+        generate_statistics: true
+        format_sql: true
+
+server:
+  port: ${PORT:8082}
+  tomcat:
+    threads:
+      max: 20
+      min-spare: 5
+
+common:
+  auth:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+    public-paths:
+      - /api/health
+    required-roles:
+      - ENGINEER

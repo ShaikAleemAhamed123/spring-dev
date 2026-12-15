@@ -1,0 +1,45 @@
+spring:
+  application:
+    name: junior-expense-tracker
+
+  # Explicitly select a profile at startup (-Dspring.profiles.active=...):
+  #   no-auth (dev), test-auth (perf), or auth (uat/prd)
+  profiles:
+    group:
+      dev: no-auth
+      perf: test-auth
+      uat: auth
+      prd: auth
+
+  # Basic H2 in-memory database configuration
+  datasource:
+    url: jdbc:h2:mem:expensedb;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+
+  # Basic JPA/Hibernate defaults (notice: no HikariCP pool tuning or open-in-view=false)
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    properties:
+      hibernate:
+        format_sql: true
+
+  h2:
+    console:
+      enabled: true
+
+server:
+  port: ${PORT:8081}
+
+common:
+  auth:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

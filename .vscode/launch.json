@@ -1,0 +1,84 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Junior Expense Tracker (8081, no-auth)",
+            "request": "launch",
+            "mainClass": "com.fintech.junior.JuniorExpenseTrackerApplication",
+            "projectName": "com.fintech.benchmark-junior-expense-tracker",
+            "vmArgs": "-Dspring.profiles.active=no-auth",
+            "cwd": "${workspaceFolder}/01-junior-expense-tracker",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Junior Expense Tracker (8081, test-auth)",
+            "request": "launch",
+            "mainClass": "com.fintech.junior.JuniorExpenseTrackerApplication",
+            "projectName": "com.fintech.benchmark-junior-expense-tracker",
+            "vmArgs": "-Dspring.profiles.active=test-auth",
+            "cwd": "${workspaceFolder}/01-junior-expense-tracker",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Mid SDE-2 Fintech Wallet (8082, no-auth)",
+            "request": "launch",
+            "mainClass": "com.fintech.sde2.MidSde2WalletApplication",
+            "projectName": "com.fintech.benchmark-mid-sde2-fintech-wallet",
+            "vmArgs": "-Dspring.profiles.active=no-auth",
+            "cwd": "${workspaceFolder}/02-mid-sde2-fintech-wallet",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "java",
+            "name": "Mid SDE-2 Fintech Wallet (8082, test-auth)",
+            "request": "launch",
+            "mainClass": "com.fintech.sde2.MidSde2WalletApplication",
+            "projectName": "com.fintech.benchmark-mid-sde2-fintech-wallet",
+            "vmArgs": "-Dspring.profiles.active=test-auth",
+            "cwd": "${workspaceFolder}/02-mid-sde2-fintech-wallet",
+            "console": "integratedTerminal"
+        },
+        {
+            "type": "node-terminal",
+            "name": "Fintech Console UI (5173)",
+            "request": "launch",
+            "command": "npm run dev",
+            "cwd": "${workspaceFolder}/fintech-ui"
+        }
+    ],
+    "compounds": [
+        {
+            "name": "Launch Both Backends (no-auth)",
+            "configurations": [
+                "Junior Expense Tracker (8081, no-auth)",
+                "Mid SDE-2 Fintech Wallet (8082, no-auth)"
+            ]
+        },
+        {
+            "name": "Launch Both Backends (test-auth)",
+            "configurations": [
+                "Junior Expense Tracker (8081, test-auth)",
+                "Mid SDE-2 Fintech Wallet (8082, test-auth)"
+            ]
+        },
+        {
+            "name": "Launch Full Stack (no-auth, UI)",
+            "configurations": [
+                "Junior Expense Tracker (8081, no-auth)",
+                "Mid SDE-2 Fintech Wallet (8082, no-auth)",
+                "Fintech Console UI (5173)"
+            ]
+        },
+        {
+            "name": "Launch Full Stack (test-auth, UI)",
+            "configurations": [
+                "Junior Expense Tracker (8081, test-auth)",
+                "Mid SDE-2 Fintech Wallet (8082, test-auth)",
+                "Fintech Console UI (5173)"
+            ]
+        }
+    ]
+}

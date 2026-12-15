@@ -1,0 +1,6 @@
+common:
+  auth:
+    test:
+      bearer-token: ${PERF_BEARER_TOKEN:test-perf-token}
+      default-roles:
+        - USER
