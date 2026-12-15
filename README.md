@@ -41,8 +41,8 @@ npm run dev
   - [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml): Builds `<service>/Dockerfile` and pushes `ghcr.io/<owner>/<repo>/<service>:latest` and `:<sha>`.
   - [`render-deploy.yml`](./.github/workflows/render-deploy.yml): Resolves a folder or Render service name via [render.yaml](./render.yaml), pushes any matching `sync: false` (or `secret-keys`) GitHub Secrets to Render's runtime env vars, and triggers deployment via the Render REST API using `RENDER_API_KEY`.
 - **Manual Pipeline (`workflow_dispatch` only)** ([`main.yml`](./.github/workflows/main.yml)): No automatic push/PR triggers. Trigger manually from GitHub Actions (`Run workflow`) for `all` or a specific folder name (`01-junior-expense-tracker`, `fintech-ui`, etc.), with an optional `deploy` toggle.
-- **Env vars & secrets**: All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `NODE_VERSION`, `VITE_GOOGLE_CLIENT_ID`, `fromService` URLs) live directly in [render.yaml](./render.yaml); any secret env vars (`sync: false`) stored in GitHub Secrets are synced to Render during CD.
-- **One-time setup**: Add `RENDER_API_KEY` (and any `sync: false` secrets) in GitHub **Settings -> Secrets and variables -> Actions**, set the new GHCR backend packages to **Public** (or configure Render Registry Credentials), and sync [render.yaml](./render.yaml) on Render.
+- **Env vars & secrets**: All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `fromService` URLs) live directly in [render.yaml](./render.yaml); any secret env vars (`sync: false`) stored in GitHub Secrets are synced to Render during CD.
+- **One-time setup**: Add `RENDER_API_KEY` (and any `sync: false` secrets) in GitHub **Settings -> Secrets and variables -> Actions**, ensure all GHCR packages are **Public** (or configure Render Registry Credentials), and sync [render.yaml](./render.yaml) on Render.
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 

@@ -9,10 +9,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ExpenseTrackerView } from '@/features/expense/ExpenseTrackerView'
 import { WalletEngineView } from '@/features/wallet/WalletEngineView'
 import { readTokenClaimsPreview } from '@/lib/googleAuth'
+import { getConfigValue } from '@/lib/runtimeConfig'
 
-const EXPENSE_BASE_URL = import.meta.env.VITE_EXPENSE_API_BASE_URL || '/expense-api'
-const WALLET_BASE_URL = import.meta.env.VITE_WALLET_API_BASE_URL || '/wallet-api'
-const GOOGLE_CLIENT_ID = import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''
+const EXPENSE_BASE_URL = getConfigValue('VITE_EXPENSE_API_BASE_URL', '/expense-api')
+const WALLET_BASE_URL = getConfigValue('VITE_WALLET_API_BASE_URL', '/wallet-api')
+const GOOGLE_CLIENT_ID = getConfigValue('VITE_GOOGLE_CLIENT_ID')
 const TOKEN_STORAGE_KEY = 'fintech_auth_token'
 
 function loadInitialToken(): string {

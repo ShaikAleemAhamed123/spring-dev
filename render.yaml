@@ -31,18 +31,12 @@ services:
 
   - type: web
     name: fintech-console-ui
-    runtime: static
-    rootDir: fintech-ui
-    buildCommand: npm ci && npm run build
-    staticPublishPath: dist
-    autoDeployTrigger: 'off'
-    routes:
-      - type: rewrite
-        source: /*
-        destination: /index.html
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:latest
+    healthCheckPath: /
     envVars:
-      - key: NODE_VERSION
-        value: "22"
       - key: VITE_EXPENSE_API_BASE_URL
         fromService:
           type: web
