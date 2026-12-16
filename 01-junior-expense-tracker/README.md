@@ -11,9 +11,9 @@ A clean, working Spring Boot CRUD service demonstrating **Junior (1–2 YOE)** e
 ```bash
 cd ~/dev/01-junior-expense-tracker
 mvn test
-mvn spring-boot:run -Dspring-boot.run.profiles=no-auth     # dev (explicit)
-mvn spring-boot:run -Dspring-boot.run.profiles=test-auth   # perf testing (Authorization: Bearer test-perf-token)
-GOOGLE_CLIENT_ID=... mvn spring-boot:run -Dspring-boot.run.profiles=auth  # UAT/PRD Google OAuth2
+mvn spring-boot:run -Dspring-boot.run.profiles=local,no-auth     # local dev
+mvn spring-boot:run -Dspring-boot.run.profiles=local,test-auth   # local perf testing (Authorization: Bearer test-perf-token)
+GOOGLE_CLIENT_ID=... mvn spring-boot:run -Dspring-boot.run.profiles=uat,auth  # UAT/PRD Google OAuth2
 ```
 
 ## Demo Requests

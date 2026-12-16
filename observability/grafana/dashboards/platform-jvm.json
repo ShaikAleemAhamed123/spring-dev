@@ -4,7 +4,7 @@
   "tags": ["platform", "jvm", "micrometer", "spring-boot", "logs"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "templating": {
