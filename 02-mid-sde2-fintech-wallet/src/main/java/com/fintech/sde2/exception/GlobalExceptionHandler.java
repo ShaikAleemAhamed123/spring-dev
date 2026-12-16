@@ -1,6 +1,6 @@
 package com.fintech.sde2.exception;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -17,9 +17,9 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
-    public GlobalExceptionHandler(FintechMetrics metrics) {
+    public GlobalExceptionHandler(MetricsRecorder metrics) {
         this.metrics = metrics;
     }
 

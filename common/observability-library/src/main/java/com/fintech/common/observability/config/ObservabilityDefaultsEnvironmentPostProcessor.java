@@ -18,7 +18,7 @@ import java.util.Map;
  */
 public class ObservabilityDefaultsEnvironmentPostProcessor implements EnvironmentPostProcessor, Ordered {
 
-    static final String PROPERTY_SOURCE_NAME = "fintechObservabilityDefaults";
+    static final String PROPERTY_SOURCE_NAME = "commonObservabilityDefaults";
 
     @Override
     public void postProcessEnvironment(ConfigurableEnvironment environment, SpringApplication application) {
@@ -26,7 +26,6 @@ public class ObservabilityDefaultsEnvironmentPostProcessor implements Environmen
         defaults.put("management.endpoints.web.exposure.include", "health,info,metrics,prometheus");
         defaults.put("management.endpoint.health.probes.enabled", "true");
         defaults.put("management.metrics.distribution.percentiles-histogram.http.server.requests", "true");
-        defaults.put("management.metrics.distribution.percentiles-histogram.fintech", "true");
         defaults.put("management.tracing.sampling.probability", "1.0");
 
         String otlpEndpoint = firstNonBlank(

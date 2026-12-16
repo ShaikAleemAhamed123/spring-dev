@@ -8,7 +8,7 @@ A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common lib
 | :--- | :--- | :--- | :--- |
 | [`.`](./pom.xml) | `com.fintech:fintech-platform` | — | **Root Parent & Aggregator POM** (Java 21, Spring Boot 3.4.13, shared `dependencyManagement`) |
 | [`common/authentication-library`](./common/authentication-library) | `com.fintech.common:authentication-library` | — | **Shared Security Starter** (`no-auth`, `test-auth`, `auth` Google OAuth2/OIDC, `ProblemDetail` 401/403) |
-| [`common/observability-library`](./common/observability-library) | `com.fintech.common:observability-library` | — | **Shared Observability Starter** (Actuator, Prometheus, OTLP metrics/traces/logs, `FintechMetrics`) |
+| [`common/observability-library`](./common/observability-library) | `com.fintech.common:observability-library` | — | **Shared Observability Starter** (Actuator, Prometheus, OTLP metrics/traces/logs, `MetricsRecorder`) |
 | [`01-junior-expense-tracker`](./01-junior-expense-tracker) | `com.fintech.benchmark:junior-expense-tracker` | `8081` | **Junior (1–2 YOE)** CRUD baseline (`@RestController`, basic JPA/Hibernate, `application.yaml`, Prometheus metrics) |
 | [`02-mid-sde2-fintech-wallet`](./02-mid-sde2-fintech-wallet) | `com.fintech.benchmark:mid-sde2-fintech-wallet` | `8082` | **Mid / SDE-2 (3 YOE)** Concurrent Wallet & Transfer Engine (`REQUIRES_NEW`, `@Version` vs `PESSIMISTIC_WRITE`, `JOIN FETCH` / `@EntityGraph`, `EXPLAIN`, HikariCP + Tomcat sizing, `@RestControllerAdvice`, `@Async`) |
 | [`fintech-ui`](./fintech-ui) | React + shadcn/ui | `5173` | **Frontend Console** connecting to both services (`no-auth` / Bearer `test-auth` & `auth`) |
@@ -71,7 +71,7 @@ npm run dev
 
 ## Observability & Dashboards
 
-- **Shared starter ([`common/observability-library`](./common/observability-library)):** Automatically configures Actuator (`/actuator/health`, `/actuator/prometheus`), HTTP latency histograms, OpenTelemetry tracing (`traceId`/`spanId` correlation + W3C `traceparent`), common `application` + `environment` metric tags, and [`FintechMetrics`](./common/observability-library/src/main/java/com/fintech/common/observability/metrics/FintechMetrics.java).
+- **Shared starter ([`common/observability-library`](./common/observability-library)):** Automatically configures Actuator (`/actuator/health`, `/actuator/prometheus`), HTTP latency histograms, OpenTelemetry tracing (`traceId`/`spanId` correlation + W3C `traceparent`), common `application` + `environment` metric tags, and [`MetricsRecorder`](./common/observability-library/src/main/java/com/fintech/common/observability/metrics/MetricsRecorder.java).
 - **Local & perf testing (Prometheus + Grafana):**
   ```bash
   docker compose -f observability/docker-compose.yml up -d

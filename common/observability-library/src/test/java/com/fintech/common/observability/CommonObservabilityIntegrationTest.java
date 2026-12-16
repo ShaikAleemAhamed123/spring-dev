@@ -1,6 +1,6 @@
 package com.fintech.common.observability;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -37,16 +37,16 @@ class CommonObservabilityIntegrationTest {
     static class TestApp {
         @RestController
         static class PingController {
-            private final FintechMetrics metrics;
+            private final MetricsRecorder metrics;
 
-            PingController(FintechMetrics metrics) {
+            PingController(MetricsRecorder metrics) {
                 this.metrics = metrics;
             }
 
             @GetMapping("/ping")
             String ping() {
-                metrics.increment("fintech.test.events", "outcome", "success");
-                metrics.recordAmount("fintech.test.amount", new BigDecimal("42.50"), "currency", "USD");
+                metrics.increment("app.test.events", "outcome", "success");
+                metrics.recordValue("app.test.value", new BigDecimal("42.50"), "currency", "USD");
                 return "pong";
             }
         }
@@ -62,7 +62,7 @@ class CommonObservabilityIntegrationTest {
     void exposesPrometheusEndpointWithCommonServiceTagsAndCustomMetrics() throws Exception {
         mockMvc.perform(get("/ping")).andExpect(status().isOk());
 
-        assertThat(meterRegistry.get("fintech.test.events")
+        assertThat(meterRegistry.get("app.test.events")
                 .tag("application", "observability-test-service")
                 .tag("environment", "ci")
                 .tag("outcome", "success")
@@ -72,7 +72,7 @@ class CommonObservabilityIntegrationTest {
         mockMvc.perform(get("/actuator/prometheus"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("application=\"observability-test-service\"")))
-                .andExpect(content().string(containsString("fintech_test_events_total")))
-                .andExpect(content().string(containsString("fintech_test_amount")));
+                .andExpect(content().string(containsString("app_test_events_total")))
+                .andExpect(content().string(containsString("app_test_value")));
     }
 }

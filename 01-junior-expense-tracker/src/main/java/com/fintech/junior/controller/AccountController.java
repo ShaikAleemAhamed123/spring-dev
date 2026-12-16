@@ -1,6 +1,6 @@
 package com.fintech.junior.controller;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import com.fintech.junior.entity.Account;
 import com.fintech.junior.repository.AccountRepository;
 import org.springframework.http.HttpStatus;
@@ -14,9 +14,9 @@ import java.util.List;
 public class AccountController {
 
     private final AccountRepository accountRepository;
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
-    AccountController(AccountRepository accountRepository, FintechMetrics metrics) {
+    AccountController(AccountRepository accountRepository, MetricsRecorder metrics) {
         this.accountRepository = accountRepository;
         this.metrics = metrics;
     }

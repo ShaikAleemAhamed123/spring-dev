@@ -1,6 +1,6 @@
 package com.fintech.junior.service;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import com.fintech.junior.entity.Account;
 import com.fintech.junior.entity.Expense;
 import com.fintech.junior.repository.AccountRepository;
@@ -24,12 +24,12 @@ public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
     private final AccountRepository accountRepository;
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
     ExpenseService(
             ExpenseRepository expenseRepository,
             AccountRepository accountRepository,
-            FintechMetrics metrics
+            MetricsRecorder metrics
     ) {
         this.expenseRepository = expenseRepository;
         this.accountRepository = accountRepository;
@@ -65,7 +65,7 @@ public class ExpenseService {
 
             Expense saved = expenseRepository.save(new Expense(title, category, amount, account));
             outcome = "success";
-            metrics.recordAmount("fintech.expense.recorded.amount", amount);
+            metrics.recordValue("fintech.expense.recorded.amount", amount);
             return saved;
         } finally {
             metrics.increment("fintech.expense.operations", "operation", "record", "outcome", outcome);

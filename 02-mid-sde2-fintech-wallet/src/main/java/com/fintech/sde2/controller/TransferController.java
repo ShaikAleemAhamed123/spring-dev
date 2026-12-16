@@ -1,6 +1,6 @@
 package com.fintech.sde2.controller;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import com.fintech.sde2.service.ReceiptNotificationService;
 import com.fintech.sde2.service.TransferService;
 import jakarta.validation.Valid;
@@ -19,12 +19,12 @@ public class TransferController {
 
     private final TransferService transferService;
     private final ReceiptNotificationService receiptNotificationService;
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
     public TransferController(
             TransferService transferService,
             ReceiptNotificationService receiptNotificationService,
-            FintechMetrics metrics
+            MetricsRecorder metrics
     ) {
         this.transferService = transferService;
         this.receiptNotificationService = receiptNotificationService;
@@ -68,7 +68,7 @@ public class TransferController {
             );
 
             outcome = "success";
-            metrics.recordAmount("fintech.wallet.transfer.amount", receipt.amount());
+            metrics.recordValue("fintech.wallet.transfer.amount", receipt.amount());
             return new TransferApiResponse(receipt, true);
         } finally {
             metrics.increment("fintech.wallet.transfers", "outcome", outcome);

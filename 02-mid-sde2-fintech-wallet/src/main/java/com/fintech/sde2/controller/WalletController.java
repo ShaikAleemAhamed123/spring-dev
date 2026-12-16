@@ -1,6 +1,6 @@
 package com.fintech.sde2.controller;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import com.fintech.sde2.domain.Wallet;
 import com.fintech.sde2.service.TransferService;
 import com.fintech.sde2.service.WalletQueryService;
@@ -19,12 +19,12 @@ public class WalletController {
 
     private final WalletQueryService walletQueryService;
     private final TransferService transferService;
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
     public WalletController(
             WalletQueryService walletQueryService,
             TransferService transferService,
-            FintechMetrics metrics
+            MetricsRecorder metrics
     ) {
         this.walletQueryService = walletQueryService;
         this.transferService = transferService;
