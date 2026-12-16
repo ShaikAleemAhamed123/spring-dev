@@ -27,6 +27,7 @@ public class ObservabilityDefaultsEnvironmentPostProcessor implements Environmen
         defaults.put("management.endpoint.health.probes.enabled", "true");
         defaults.put("management.metrics.distribution.percentiles-histogram.http.server.requests", "true");
         defaults.put("management.tracing.sampling.probability", "1.0");
+        defaults.put("server.tomcat.mbeanregistry.enabled", "true");
 
         String otlpEndpoint = firstNonBlank(
                 environment.getProperty("common.observability.otlp-endpoint"),
