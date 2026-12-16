@@ -131,6 +131,7 @@ jobs:
   deploy-docker:
     needs: [discover, docker-ghcr]
     if: >-
+      !cancelled() &&
       inputs.deploy &&
       needs.discover.outputs.has_docker == 'true' &&
       needs.docker-ghcr.result == 'success'
@@ -147,6 +148,7 @@ jobs:
   deploy-static:
     needs: [discover, node-ci]
     if: >-
+      !cancelled() &&
       inputs.deploy &&
       needs.discover.outputs.has_static == 'true' &&
       needs.node-ci.result == 'success'

@@ -35,25 +35,25 @@ public class ObservabilityDefaultsEnvironmentPostProcessor implements Environmen
         );
 
         if (StringUtils.hasText(otlpEndpoint)) {
-            String baseUrl = otlpEndpoint.trim().replaceAll("/+$", "");
+            String baseUrl = stripWrappingQuotes(otlpEndpoint.trim()).replaceAll("/+$", "");
             defaults.put("management.otlp.metrics.export.enabled", "true");
             defaults.put("management.otlp.metrics.export.url", baseUrl + "/v1/metrics");
             defaults.put("management.otlp.metrics.export.step", "15s");
+            defaults.put("management.otlp.metrics.export.base-time-unit", "seconds");
             defaults.put("management.otlp.tracing.export.enabled", "true");
             defaults.put("management.otlp.tracing.endpoint", baseUrl + "/v1/traces");
             defaults.put("management.otlp.logging.export.enabled", "true");
             defaults.put("management.otlp.logging.endpoint", baseUrl + "/v1/logs");
             defaults.put("logging.structured.format.console", "ecs");
 
-            String authHeader = firstNonBlank(
+            String authHeader = normalizeAuthHeader(firstNonBlank(
                     environment.getProperty("common.observability.otlp-auth-header"),
                     environment.getProperty("GRAFANA_OTLP_AUTH_HEADER")
-            );
+            ));
             if (StringUtils.hasText(authHeader)) {
-                String trimmedHeader = authHeader.trim();
-                defaults.put("management.otlp.metrics.export.headers.Authorization", trimmedHeader);
-                defaults.put("management.otlp.tracing.headers.Authorization", trimmedHeader);
-                defaults.put("management.otlp.logging.headers.Authorization", trimmedHeader);
+                defaults.put("management.otlp.metrics.export.headers.Authorization", authHeader);
+                defaults.put("management.otlp.tracing.headers.Authorization", authHeader);
+                defaults.put("management.otlp.logging.headers.Authorization", authHeader);
             }
         } else {
             defaults.put("management.otlp.metrics.export.enabled", "false");
@@ -71,6 +71,28 @@ public class ObservabilityDefaultsEnvironmentPostProcessor implements Environmen
     @Override
     public int getOrder() {
         return Ordered.LOWEST_PRECEDENCE;
+    }
+
+    private static String normalizeAuthHeader(String rawHeader) {
+        if (!StringUtils.hasText(rawHeader)) {
+            return null;
+        }
+        String value = stripWrappingQuotes(rawHeader.trim());
+        if (value.regionMatches(true, 0, "Authorization=", 0, "Authorization=".length())) {
+            value = stripWrappingQuotes(value.substring("Authorization=".length()).trim());
+        }
+        if (value.regionMatches(true, 0, "Basic%20", 0, "Basic%20".length())) {
+            value = "Basic " + value.substring("Basic%20".length()).trim();
+        }
+        return StringUtils.hasText(value) ? value : null;
+    }
+
+    private static String stripWrappingQuotes(String value) {
+        if (value.length() >= 2 && ((value.startsWith("\"") && value.endsWith("\""))
+                || (value.startsWith("'") && value.endsWith("'")))) {
+            return value.substring(1, value.length() - 1).trim();
+        }
+        return value;
     }
 
     private static String firstNonBlank(String... candidates) {

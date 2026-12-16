@@ -64,7 +64,7 @@ npm run dev
    - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`).
 5. **Render Blueprint & secrets ([`render.yaml`](./render.yaml))**
    - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-public`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
-   - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml` and store the value in GitHub **Settings -> Secrets and variables -> Actions**.
+   - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml`, store the value in GitHub **Settings -> Secrets and variables -> Actions**, and map `SYNC_SECRET_<SECRET_NAME>: ${{ secrets.<SECRET_NAME> }}` in [`render-deploy.yml`](./.github/workflows/render-deploy.yml).
 6. **PR merge & first-time launch order**
    - Open a PR against protected `main` (`PR Checks` must pass before merging).
    - For a brand-new deployable service: push its initial `:latest` image first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set the new GHCR package to **Public**, sync the Blueprint on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
