@@ -4,7 +4,7 @@ import {
   readTokenClaimsPreview,
   renderGoogleSignInButton,
 } from '@/lib/googleAuth'
-import { buildJwt } from '@/test/fixtures'
+import { buildJwt } from '@tests/fixtures'
 
 describe('readTokenClaimsPreview', () => {
   it('extracts email and marks future tokens as active', () => {

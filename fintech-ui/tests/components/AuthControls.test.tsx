@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { AuthControls } from '@/components/AuthControls'
-import { buildJwt } from '@/test/fixtures'
+import { buildJwt } from '@tests/fixtures'
 
 describe('AuthControls', () => {
   it('submits and clears manual Bearer tokens when Google OAuth is disabled', async () => {
