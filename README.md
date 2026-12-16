@@ -45,6 +45,29 @@ npm run dev
 - **Env vars & secrets**: All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `fromService` URLs) live directly in [render.yaml](./render.yaml); any secret env vars (`sync: false`) stored in GitHub Secrets are synced to Render during CD.
 - **One-time setup**: Add `RENDER_API_KEY` (and any `sync: false` secrets) in GitHub **Settings -> Secrets and variables -> Actions**, ensure all GHCR packages are **Public** (or configure Render Registry Credentials), and sync [render.yaml](./render.yaml) on Render.
 
+## Adding a New Spring Boot Microservice
+
+1. **Maven & common libraries ([`pom.xml`](./pom.xml))**
+   - Create a module folder (e.g. `03-<service-name>`) with a `pom.xml` inheriting parent `com.fintech:fintech-platform` (`<relativePath>../pom.xml</relativePath>`) and depending on `com.fintech.common:authentication-library` (version managed in root `pom.xml`).
+   - Register `<module>03-<service-name></module>` in root [`pom.xml`](./pom.xml) — [`pr-checks.yml`](./.github/workflows/pr-checks.yml) and [`maven-ci.yml`](./.github/workflows/maven-ci.yml) pick it up automatically.
+   - *(If adding a new shared library under `common/`, register it in `<modules>` and `<dependencyManagement>` in root `pom.xml`; PRs touching it will automatically run tests for all dependent services.)*
+2. **Profiles, auth & runtime config**
+   - Do **not** hardcode a default `spring.profiles.active` in `application.yml`; configure `spring.profiles.group` (`dev: no-auth`, `perf: test-auth`, `uat: auth`, `prd: auth`) so a profile is always chosen explicitly at startup.
+   - Add `application-auth.yml` (`common.auth.google.client-id: ${GOOGLE_CLIENT_ID:}`, `require-verified-email: true`, `default-roles`) and `application-test-auth.yml` (`common.auth.test.bearer-token: ${PERF_BEARER_TOKEN:test-perf-token}`, `default-roles`).
+   - Bind `server.port: ${PORT:<unique-local-port>}` and `common.auth.allowed-origins: ${CORS_ALLOWED_ORIGINS:}`, and allow an unauthenticated health endpoint under `common.auth.public-paths` (e.g. `/api/health` or `/actuator/health`).
+3. **Tests & local debug config**
+   - Add domain tests plus profile integration tests (`no-auth`, `test-auth`, `auth`) — PRs run `mvn -B -pl <service> -am clean test`.
+   - Optionally add `no-auth` and `test-auth` launch entries to [`.vscode/launch.json`](./.vscode/launch.json).
+4. **Dockerfile & Maven reactor sync**
+   - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)).
+   - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`).
+5. **Render Blueprint & secrets ([`render.yaml`](./render.yaml))**
+   - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, and linking `- fromGroup: fintech-backend-public` under `envVars:`.
+   - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml` and store the value in GitHub **Settings -> Secrets and variables -> Actions**.
+6. **PR merge & first-time launch order**
+   - Open a PR against protected `main` (`PR Checks` must pass before merging).
+   - For a brand-new deployable service: push its initial `:latest` image first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set the new GHCR package to **Public**, sync the Blueprint on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
+
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 
 1. **`@Transactional` self-invocation pitfall**: Demonstrated & tested in `TransactionalPitfallTest` and `TransferService` (`this.internalMethod()` bypasses the Spring AOP proxy vs. injecting a separate bean / proxy).
