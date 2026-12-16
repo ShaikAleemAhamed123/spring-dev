@@ -3,6 +3,16 @@ name: Monorepo Pipeline
 on:
   workflow_dispatch:
     inputs:
+      environment:
+        description: 'Target deployment environment'
+        type: choice
+        options:
+          - dev
+          - perf
+          - uat
+          - prd
+        default: 'dev'
+        required: true
       service:
         description: 'Folder name (e.g. 01-junior-expense-tracker, fintech-ui) or all'
         type: string
@@ -11,6 +21,10 @@ on:
         description: 'Build/push GHCR images and trigger Render deploy after CI passes'
         type: boolean
         default: true
+      image-tag:
+        description: 'Optional existing image tag (e.g. git SHA) to deploy without rebuilding images'
+        type: string
+        default: ''
 
 permissions:
   contents: read
@@ -18,9 +32,10 @@ permissions:
 
 jobs:
   discover:
-    name: Discover Projects
+    name: Discover Projects (${{ inputs.environment }})
     runs-on: ubuntu-latest
     outputs:
+      blueprint: ${{ steps.scan.outputs.blueprint }}
       maven_services: ${{ steps.scan.outputs.maven_services }}
       has_maven: ${{ steps.scan.outputs.has_maven }}
       node_services: ${{ steps.scan.outputs.node_services }}
@@ -35,9 +50,14 @@ jobs:
       - id: scan
         env:
           TARGET_SERVICE: ${{ inputs.service }}
+          TARGET_ENV: ${{ inputs.environment }}
         run: |
           ruby -rjson -ryaml -e '
             target = ENV["TARGET_SERVICE"].to_s.strip
+            target_env = ENV.fetch("TARGET_ENV").strip
+            blueprint_path = "render-#{target_env}.yaml"
+            abort("Render blueprint not found: #{blueprint_path}") unless File.exist?(blueprint_path)
+
             run_all = target.empty? || target == "all" || target == "."
             abort("Service folder not found: #{target}") if !run_all && !Dir.exist?(target)
 
@@ -51,7 +71,7 @@ jobs:
 
             all_node = Dir.glob("*/package.json").map { |p| File.dirname(p) }.uniq.sort
 
-            render_cfg = File.exist?("render.yaml") ? YAML.load_file("render.yaml") : {}
+            render_cfg = YAML.load_file(blueprint_path) || {}
             render_services = Array(render_cfg["services"])
 
             def service_folder(svc)
@@ -74,6 +94,7 @@ jobs:
             selected_static = (run_all ? all_node : [target]).select { |dir| static_folders.include?(dir) }
 
             outputs = {
+              "blueprint" => blueprint_path,
               "maven_services" => JSON.generate(selected_maven),
               "has_maven" => (!selected_maven.empty?).to_s,
               "node_services" => JSON.generate(selected_node),
@@ -116,6 +137,7 @@ jobs:
     if: >-
       !cancelled() &&
       inputs.deploy &&
+      inputs.image-tag == '' &&
       needs.discover.result == 'success' &&
       needs.discover.outputs.has_docker == 'true' &&
       (needs.maven-ci.result == 'success' || needs.maven-ci.result == 'skipped') &&
@@ -127,14 +149,17 @@ jobs:
     uses: ./.github/workflows/docker-ghcr.yml
     with:
       service: ${{ matrix.service }}
+      tag: ${{ inputs.environment }}
 
   deploy-docker:
-    needs: [discover, docker-ghcr]
+    needs: [discover, maven-ci, node-ci, docker-ghcr]
     if: >-
       !cancelled() &&
       inputs.deploy &&
       needs.discover.outputs.has_docker == 'true' &&
-      needs.docker-ghcr.result == 'success'
+      (needs.maven-ci.result == 'success' || needs.maven-ci.result == 'skipped') &&
+      (needs.node-ci.result == 'success' || needs.node-ci.result == 'skipped') &&
+      (needs.docker-ghcr.result == 'success' || (inputs.image-tag != '' && needs.docker-ghcr.result == 'skipped'))
     strategy:
       fail-fast: false
       matrix:
@@ -142,7 +167,9 @@ jobs:
     uses: ./.github/workflows/render-deploy.yml
     with:
       service: ${{ matrix.service }}
-      image-tag: ${{ github.sha }}
+      environment: ${{ inputs.environment }}
+      blueprint: ${{ needs.discover.outputs.blueprint }}
+      image-tag: ${{ inputs.image-tag || github.sha }}
     secrets: inherit
 
   deploy-static:
@@ -159,5 +186,7 @@ jobs:
     uses: ./.github/workflows/render-deploy.yml
     with:
       service: ${{ matrix.service }}
-      image-tag: ${{ github.sha }}
+      environment: ${{ inputs.environment }}
+      blueprint: ${{ needs.discover.outputs.blueprint }}
+      image-tag: ${{ inputs.image-tag || github.sha }}
     secrets: inherit

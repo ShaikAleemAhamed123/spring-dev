@@ -2,14 +2,8 @@ spring:
   application:
     name: mid-sde2-fintech-wallet
 
-  # Explicitly select a profile at startup (-Dspring.profiles.active=...):
-  #   no-auth (dev), test-auth (perf), or auth (uat/prd)
-  profiles:
-    group:
-      dev: no-auth
-      perf: test-auth
-      uat: auth
-      prd: auth
+  # Explicitly select an auth profile (no-auth, test-auth, auth) and optional env profile
+  # (local, dev, perf, uat, prd), e.g. SPRING_PROFILES_ACTIVE=dev,auth or local,no-auth.
 
   datasource:
     url: jdbc:h2:mem:walletdb;DB_CLOSE_DELAY=-1

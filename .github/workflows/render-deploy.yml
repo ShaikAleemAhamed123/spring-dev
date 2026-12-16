@@ -7,6 +7,14 @@ on:
         description: 'Service folder path or Render service name'
         type: string
         required: true
+      environment:
+        description: 'Target deployment environment (dev, perf, uat, prd)'
+        type: string
+        default: 'dev'
+      blueprint:
+        description: 'Optional Render blueprint path override (defaults to render-<environment>.yaml)'
+        type: string
+        default: ''
       image-tag:
         description: 'Optional image tag or git SHA to deploy'
         type: string
@@ -21,6 +29,20 @@ on:
         description: 'Service folder path or Render service name'
         type: string
         required: true
+      environment:
+        description: 'Target deployment environment'
+        type: choice
+        options:
+          - dev
+          - perf
+          - uat
+          - prd
+        default: 'dev'
+        required: true
+      blueprint:
+        description: 'Optional Render blueprint path override (defaults to render-<environment>.yaml)'
+        type: string
+        default: ''
       image-tag:
         description: 'Optional image tag or git SHA to deploy'
         type: string
@@ -35,8 +57,9 @@ permissions:
 
 jobs:
   deploy:
-    name: Render (${{ inputs.service }})
+    name: Render (${{ inputs.environment }} / ${{ inputs.service }})
     runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
 
@@ -47,16 +70,26 @@ jobs:
           SYNC_SECRET_GRAFANA_OTLP_ENDPOINT: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
           SYNC_SECRET_GRAFANA_OTLP_AUTH_HEADER: ${{ secrets.GRAFANA_OTLP_AUTH_HEADER }}
           SYNC_SECRET_VITE_FARO_COLLECTOR_URL: ${{ secrets.VITE_FARO_COLLECTOR_URL }}
+          SYNC_SECRET_PERF_BEARER_TOKEN: ${{ secrets.PERF_BEARER_TOKEN }}
           INPUT_SERVICE: ${{ inputs.service }}
+          TARGET_ENV: ${{ inputs.environment }}
+          BLUEPRINT_PATH: ${{ inputs.blueprint }}
           IMAGE_TAG: ${{ inputs.image-tag }}
           SECRET_KEYS: ${{ inputs.secret-keys }}
         run: |
           if [ -z "$RENDER_API_KEY" ]; then
-            echo "::warning::RENDER_API_KEY secret not set; skipping Render deploy for ${INPUT_SERVICE}"
+            echo "::warning::RENDER_API_KEY secret not set; skipping Render deploy for ${INPUT_SERVICE} (${TARGET_ENV})"
             exit 0
           fi
           ruby -ryaml -rjson -rnet/http -ruri -e '
             input = ENV.fetch("INPUT_SERVICE")
+            target_env = ENV["TARGET_ENV"].to_s.strip
+            blueprint_path = ENV["BLUEPRINT_PATH"].to_s.strip
+            if blueprint_path.empty?
+              blueprint_path = target_env.empty? ? "render-dev.yaml" : "render-#{target_env}.yaml"
+            end
+            abort("Render blueprint not found: #{blueprint_path}") unless File.exist?(blueprint_path)
+
             tag = ENV["IMAGE_TAG"].to_s
             api_key = ENV.fetch("RENDER_API_KEY")
             secret_prefix = "SYNC_SECRET_"
@@ -85,28 +118,25 @@ jobs:
               JSON.parse(res.body)
             end
 
-            svc_cfg = nil
+            blueprint = YAML.load_file(blueprint_path) || {}
             env_groups = {}
-            if File.exist?("render.yaml")
-              blueprint = YAML.load_file("render.yaml") || {}
-              Array(blueprint["envVarGroups"]).each { |g| env_groups[g["name"]] = Array(g["envVars"]) if g["name"] }
-              services = Array(blueprint["services"])
-              svc_cfg = services.find do |s|
-                s["name"] == input ||
-                  s["rootDir"] == input ||
-                  (s["dockerfilePath"] && s["dockerfilePath"].sub(%r{\A\./}, "").start_with?("#{input}/")) ||
-                  (s.dig("image", "url") && s.dig("image", "url").split(":").first.end_with?("/#{input.downcase}"))
-              end
+            Array(blueprint["envVarGroups"]).each { |g| env_groups[g["name"]] = Array(g["envVars"]) if g["name"] }
+            services = Array(blueprint["services"])
+            svc_cfg = services.find do |s|
+              s["name"] == input ||
+                s["rootDir"] == input ||
+                (s["dockerfilePath"] && s["dockerfilePath"].sub(%r{\A\./}, "").start_with?("#{input}/")) ||
+                (s.dig("image", "url") && s.dig("image", "url").split(":").first.end_with?("/#{input.downcase}"))
             end
 
             target_name = svc_cfg ? svc_cfg["name"] : input
             encoded = URI.encode_www_form_component(target_name)
             list = render_request(:get, "/services?name=#{encoded}&limit=20", api_key)
             match = list.find { |item| item.dig("service", "name") == target_name }
-            abort("Render service not found: #{target_name}") unless match
+            abort("Render service not found: #{target_name} (from #{blueprint_path})") unless match
             service_id = match.dig("service", "id")
 
-            # Sync any secrets declared as `sync: false` in render.yaml (inline or via fromGroup) or passed via secret-keys
+            # Sync any secrets declared as `sync: false` in the env blueprint (inline or via fromGroup) or passed via secret-keys
             svc_env_vars = svc_cfg ? Array(svc_cfg["envVars"]).flat_map { |e| e["fromGroup"] ? Array(env_groups[e["fromGroup"]]) : [e] } : []
             sync_false_keys = svc_env_vars.select { |e| e["sync"] == false }.map { |e| e["key"] }
             requested_keys = (sync_false_keys + explicit_keys).uniq
@@ -132,12 +162,23 @@ jobs:
 
             payload = {}
             if svc_cfg && svc_cfg["runtime"] == "image" && svc_cfg.dig("image", "url")
-              base_img = svc_cfg.dig("image", "url").split(":").first
-              payload["imageUrl"] = "#{base_img}:#{tag.empty? ? "latest" : tag}"
+              raw_url = svc_cfg.dig("image", "url").to_s
+              last_slash = raw_url.rindex("/") || -1
+              colon_idx = raw_url.rindex(":")
+              if colon_idx && colon_idx > last_slash
+                base_img = raw_url[0...colon_idx]
+                declared_tag = raw_url[(colon_idx + 1)..-1]
+              else
+                base_img = raw_url
+                declared_tag = ""
+              end
+              default_tag = declared_tag.empty? ? (target_env.empty? ? "latest" : target_env) : declared_tag
+              resolved_tag = tag.empty? ? default_tag : tag
+              payload["imageUrl"] = "#{base_img}:#{resolved_tag}"
             elsif !tag.empty?
               payload["commitId"] = tag
             end
 
             deploy_res = render_request(:post, "/services/#{service_id}/deploys", api_key, payload)
-            puts "Triggered Render deploy for #{target_name} (#{service_id}): deploy #{deploy_res["id"]}"
+            puts "Triggered Render deploy for #{target_name} (#{service_id}) from #{blueprint_path}: deploy #{deploy_res["id"]}"
           '

@@ -23,14 +23,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest(
         classes = CommonObservabilityIntegrationTest.TestApp.class,
-        properties = {
-                "spring.application.name=observability-test-service",
-                "common.observability.environment=ci"
-        }
+        properties = "spring.application.name=observability-test-service"
 )
 @AutoConfigureObservability
 @AutoConfigureMockMvc
-@ActiveProfiles("test-profile")
+@ActiveProfiles({"auth", "dev"})
 class CommonObservabilityIntegrationTest {
 
     @SpringBootApplication
@@ -64,7 +61,7 @@ class CommonObservabilityIntegrationTest {
 
         assertThat(meterRegistry.get("app.test.events")
                 .tag("application", "observability-test-service")
-                .tag("environment", "ci")
+                .tag("environment", "dev")
                 .tag("outcome", "success")
                 .counter().count()).isEqualTo(1.0);
 
