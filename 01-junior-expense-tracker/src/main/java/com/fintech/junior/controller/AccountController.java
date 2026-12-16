@@ -1,5 +1,6 @@
 package com.fintech.junior.controller;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import com.fintech.junior.entity.Account;
 import com.fintech.junior.repository.AccountRepository;
 import org.springframework.http.HttpStatus;
@@ -13,9 +14,11 @@ import java.util.List;
 public class AccountController {
 
     private final AccountRepository accountRepository;
+    private final FintechMetrics metrics;
 
-    AccountController(AccountRepository accountRepository) {
+    AccountController(AccountRepository accountRepository, FintechMetrics metrics) {
         this.accountRepository = accountRepository;
+        this.metrics = metrics;
     }
 
     @GetMapping
@@ -32,7 +35,9 @@ public class AccountController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public Account createAccount(@RequestBody @NonNull Account account) {
-        return accountRepository.save(account);
+        Account saved = accountRepository.save(account);
+        metrics.increment("fintech.account.operations", "operation", "create", "outcome", "success");
+        return saved;
     }
 
     @PutMapping("/{id}")
@@ -41,12 +46,15 @@ public class AccountController {
         existing.setOwnerName(updated.getOwnerName());
         existing.setAccountType(updated.getAccountType());
         existing.setBalance(updated.getBalance());
-        return accountRepository.save(existing);
+        Account saved = accountRepository.save(existing);
+        metrics.increment("fintech.account.operations", "operation", "update", "outcome", "success");
+        return saved;
     }
 
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteAccount(@PathVariable @NonNull Long id) {
         accountRepository.deleteById(id);
+        metrics.increment("fintech.account.operations", "operation", "delete", "outcome", "success");
     }
 }

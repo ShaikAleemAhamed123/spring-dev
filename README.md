@@ -8,6 +8,7 @@ A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common lib
 | :--- | :--- | :--- | :--- |
 | [`.`](./pom.xml) | `com.fintech:fintech-platform` | — | **Root Parent & Aggregator POM** (Java 21, Spring Boot 3.4.13, shared `dependencyManagement`) |
 | [`common/authentication-library`](./common/authentication-library) | `com.fintech.common:authentication-library` | — | **Shared Security Starter** (`no-auth`, `test-auth`, `auth` Google OAuth2/OIDC, `ProblemDetail` 401/403) |
+| [`common/observability-library`](./common/observability-library) | `com.fintech.common:observability-library` | — | **Shared Observability Starter** (Actuator, Prometheus, OTLP metrics/traces/logs, `FintechMetrics`) |
 | [`01-junior-expense-tracker`](./01-junior-expense-tracker) | `com.fintech.benchmark:junior-expense-tracker` | `8081` | **Junior (1–2 YOE)** CRUD baseline (`@RestController`, basic JPA/Hibernate, `application.yaml`, Prometheus metrics) |
 | [`02-mid-sde2-fintech-wallet`](./02-mid-sde2-fintech-wallet) | `com.fintech.benchmark:mid-sde2-fintech-wallet` | `8082` | **Mid / SDE-2 (3 YOE)** Concurrent Wallet & Transfer Engine (`REQUIRES_NEW`, `@Version` vs `PESSIMISTIC_WRITE`, `JOIN FETCH` / `@EntityGraph`, `EXPLAIN`, HikariCP + Tomcat sizing, `@RestControllerAdvice`, `@Async`) |
 | [`fintech-ui`](./fintech-ui) | React + shadcn/ui | `5173` | **Frontend Console** connecting to both services (`no-auth` / Bearer `test-auth` & `auth`) |
@@ -48,7 +49,7 @@ npm run dev
 ## Adding a New Spring Boot Microservice
 
 1. **Maven & common libraries ([`pom.xml`](./pom.xml))**
-   - Create a module folder (e.g. `03-<service-name>`) with a `pom.xml` inheriting parent `com.fintech:fintech-platform` (`<relativePath>../pom.xml</relativePath>`) and depending on `com.fintech.common:authentication-library` (version managed in root `pom.xml`).
+   - Create a module folder (e.g. `03-<service-name>`) with a `pom.xml` inheriting parent `com.fintech:fintech-platform` (`<relativePath>../pom.xml</relativePath>`) and depending on `com.fintech.common:authentication-library` and `com.fintech.common:observability-library` (versions managed in root `pom.xml`).
    - Register `<module>03-<service-name></module>` in root [`pom.xml`](./pom.xml) — [`pr-checks.yml`](./.github/workflows/pr-checks.yml) and [`maven-ci.yml`](./.github/workflows/maven-ci.yml) pick it up automatically.
    - *(If adding a new shared library under `common/`, register it in `<modules>` and `<dependencyManagement>` in root `pom.xml`; PRs touching it will automatically run tests for all dependent services.)*
 2. **Profiles, auth & runtime config**
@@ -59,14 +60,30 @@ npm run dev
    - Add domain tests plus profile integration tests (`no-auth`, `test-auth`, `auth`) — PRs run `mvn -B -pl <service> -am clean test`.
    - Optionally add `no-auth` and `test-auth` launch entries to [`.vscode/launch.json`](./.vscode/launch.json).
 4. **Dockerfile & Maven reactor sync**
-   - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)).
+   - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)), copying `common/authentication-library` and `common/observability-library`.
    - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`).
 5. **Render Blueprint & secrets ([`render.yaml`](./render.yaml))**
-   - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, and linking `- fromGroup: fintech-backend-public` under `envVars:`.
+   - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-public`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
    - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml` and store the value in GitHub **Settings -> Secrets and variables -> Actions**.
 6. **PR merge & first-time launch order**
    - Open a PR against protected `main` (`PR Checks` must pass before merging).
    - For a brand-new deployable service: push its initial `:latest` image first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set the new GHCR package to **Public**, sync the Blueprint on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
+
+## Observability & Dashboards
+
+- **Shared starter ([`common/observability-library`](./common/observability-library)):** Automatically configures Actuator (`/actuator/health`, `/actuator/prometheus`), HTTP latency histograms, OpenTelemetry tracing (`traceId`/`spanId` correlation + W3C `traceparent`), common `application` + `environment` metric tags, and [`FintechMetrics`](./common/observability-library/src/main/java/com/fintech/common/observability/metrics/FintechMetrics.java).
+- **Local & perf testing (Prometheus + Grafana):**
+  ```bash
+  docker compose -f observability/docker-compose.yml up -d
+  ```
+  - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens pre-provisioned **Fintech Platform — Services, JVM & Pools** and **Fintech Domain Metrics** dashboards).
+  - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081/actuator/prometheus` and `localhost:8082/actuator/prometheus` every `5s`).
+- **Live Render deployments (Grafana Cloud + Grafana Faro):**
+  - Add these 3 optional secrets in GitHub **Settings -> Secrets and variables -> Actions** and run `Monorepo Pipeline` (`deploy=true`):
+    - `GRAFANA_OTLP_ENDPOINT` — Grafana Cloud OTLP gateway URL (e.g. `https://otlp-gateway-prod-ap-south-1.grafana.net/otlp`)
+    - `GRAFANA_OTLP_AUTH_HEADER` — `Basic <base64(instanceId:accessPolicyToken)>`
+    - `VITE_FARO_COLLECTOR_URL` — Grafana Cloud Frontend Observability (Faro) collector URL (`https://faro-collector-prod-....grafana.net/collect/...`)
+  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces.
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 

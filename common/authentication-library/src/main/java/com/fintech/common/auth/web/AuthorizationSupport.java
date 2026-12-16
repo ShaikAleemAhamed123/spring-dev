@@ -55,7 +55,7 @@ public final class AuthorizationSupport {
         CorsConfiguration config = new CorsConfiguration();
         config.setAllowedOriginPatterns(originPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "traceparent", "tracestate", "baggage"));
         config.setMaxAge(3600L);
         source.registerCorsConfiguration("/**", config);
         return source;

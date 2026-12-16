@@ -1,5 +1,6 @@
 package com.fintech.sde2.exception;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -15,6 +16,12 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private final FintechMetrics metrics;
+
+    public GlobalExceptionHandler(FintechMetrics metrics) {
+        this.metrics = metrics;
+    }
 
     @ExceptionHandler(WalletNotFoundException.class)
     public ProblemDetail handleNotFound(WalletNotFoundException ex, HttpServletRequest request) {
@@ -60,6 +67,7 @@ public class GlobalExceptionHandler {
     }
 
     private ProblemDetail buildProblem(HttpStatus status, String code, String detail, HttpServletRequest request) {
+        metrics.increment("fintech.wallet.errors", "error_code", code, "status", String.valueOf(status.value()));
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setTitle(status.getReasonPhrase());
         problem.setInstance(URI.create(request.getRequestURI()));

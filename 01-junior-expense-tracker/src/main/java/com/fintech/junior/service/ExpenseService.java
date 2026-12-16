@@ -1,5 +1,6 @@
 package com.fintech.junior.service;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import com.fintech.junior.entity.Account;
 import com.fintech.junior.entity.Expense;
 import com.fintech.junior.repository.AccountRepository;
@@ -22,37 +23,58 @@ import java.util.List;
 public class ExpenseService {
 
     private final ExpenseRepository expenseRepository;
-
     private final AccountRepository accountRepository;
+    private final FintechMetrics metrics;
 
-    ExpenseService(ExpenseRepository expenseRepository, AccountRepository accountRepository) {
+    ExpenseService(
+            ExpenseRepository expenseRepository,
+            AccountRepository accountRepository,
+            FintechMetrics metrics
+    ) {
         this.expenseRepository = expenseRepository;
         this.accountRepository = accountRepository;
+        this.metrics = metrics;
     }
 
     public List<Expense> getAllExpenses(String category) {
-        if (category != null && !category.isBlank()) {
+        boolean filtered = category != null && !category.isBlank();
+        metrics.increment("fintech.expense.operations", "operation", "list", "outcome", "success");
+        if (filtered) {
             return expenseRepository.findByCategoryIgnoreCase(category);
         }
         return expenseRepository.findAll();
     }
 
     public Expense recordExpense(@NonNull Long accountId, String title, String category, BigDecimal amount) {
-        Account account = accountRepository.findById(accountId)
-                .orElseThrow(() -> new RuntimeException("Account not found: " + accountId));
+        long startNanos = System.nanoTime();
+        String outcome = "error";
+        try {
+            Account account = accountRepository.findById(accountId).orElse(null);
+            if (account == null) {
+                outcome = "account_not_found";
+                throw new RuntimeException("Account not found: " + accountId);
+            }
 
-        if (account.getBalance().compareTo(amount) < 0) {
-            throw new RuntimeException("Insufficient balance in account " + accountId);
+            if (account.getBalance().compareTo(amount) < 0) {
+                outcome = "insufficient_balance";
+                throw new RuntimeException("Insufficient balance in account " + accountId);
+            }
+
+            account.setBalance(account.getBalance().subtract(amount));
+            accountRepository.save(account);
+
+            Expense saved = expenseRepository.save(new Expense(title, category, amount, account));
+            outcome = "success";
+            metrics.recordAmount("fintech.expense.recorded.amount", amount);
+            return saved;
+        } finally {
+            metrics.increment("fintech.expense.operations", "operation", "record", "outcome", outcome);
+            metrics.recordDuration("fintech.expense.operation.duration", System.nanoTime() - startNanos, "operation", "record");
         }
-
-        account.setBalance(account.getBalance().subtract(amount));
-        accountRepository.save(account);
-
-        Expense expense = new Expense(title, category, amount, account);
-        return expenseRepository.save(expense);
     }
 
     public void deleteExpense(@NonNull Long id) {
         expenseRepository.deleteById(id);
+        metrics.increment("fintech.expense.operations", "operation", "delete", "outcome", "success");
     }
 }

@@ -3,10 +3,12 @@ WORKDIR /workspace
 
 COPY pom.xml .
 COPY common/authentication-library/pom.xml common/authentication-library/pom.xml
+COPY common/observability-library/pom.xml common/observability-library/pom.xml
 COPY 01-junior-expense-tracker/pom.xml 01-junior-expense-tracker/pom.xml
 COPY 02-mid-sde2-fintech-wallet/pom.xml 02-mid-sde2-fintech-wallet/pom.xml
 
 COPY common/authentication-library/src common/authentication-library/src
+COPY common/observability-library/src common/observability-library/src
 COPY 01-junior-expense-tracker/src 01-junior-expense-tracker/src
 
 RUN mvn -B -pl 01-junior-expense-tracker -am package -DskipTests

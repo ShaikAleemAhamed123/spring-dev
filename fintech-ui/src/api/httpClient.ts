@@ -1,3 +1,4 @@
+import { recordApiTelemetry } from '@/lib/telemetry'
 import { ApiError, type ProblemDetail } from '@/types/api'
 
 export interface RequestOptions {
@@ -34,22 +35,40 @@ export function createHttpClient({
         headers.set('Content-Type', 'application/json')
       }
 
-      const response = await fetchFn(`${normalizedBase}${path}`, {
-        method: options.method ?? 'GET',
-        headers,
-        body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-        signal: options.signal,
-      })
+      const method = options.method ?? 'GET'
+      const startedAt = performance.now()
+      let status = 0
+      let errorCode: string | undefined
 
-      if (!response.ok) {
-        throw await parseError(response)
+      try {
+        const response = await fetchFn(`${normalizedBase}${path}`, {
+          method,
+          headers,
+          body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+          signal: options.signal,
+        })
+        status = response.status
+
+        if (!response.ok) {
+          const apiErr = await parseError(response)
+          errorCode = apiErr.errorCode
+          throw apiErr
+        }
+
+        if (response.status === 204) {
+          return undefined as T
+        }
+
+        return (await response.json()) as T
+      } finally {
+        recordApiTelemetry({
+          method,
+          path,
+          status,
+          durationMs: performance.now() - startedAt,
+          errorCode,
+        })
       }
-
-      if (response.status === 204) {
-        return undefined as T
-      }
-
-      return (await response.json()) as T
     },
   }
 }

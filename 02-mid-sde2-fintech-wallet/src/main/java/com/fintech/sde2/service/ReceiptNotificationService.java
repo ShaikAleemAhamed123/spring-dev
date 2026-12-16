@@ -1,5 +1,6 @@
 package com.fintech.sde2.service;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -12,6 +13,11 @@ import java.util.concurrent.CompletableFuture;
 public class ReceiptNotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(ReceiptNotificationService.class);
+    private final FintechMetrics metrics;
+
+    public ReceiptNotificationService(FintechMetrics metrics) {
+        this.metrics = metrics;
+    }
 
     /**
      * Runs on the bounded 'notificationExecutor' pool AFTER the DB transaction has committed
@@ -22,6 +28,7 @@ public class ReceiptNotificationService {
         String threadName = Thread.currentThread().getName();
         log.info("Dispatching receipt on thread={} ref={} from={} to={} amount={}",
                 threadName, referenceId, fromId, toId, amount);
+        metrics.increment("fintech.wallet.notifications", "outcome", "dispatched");
         return CompletableFuture.completedFuture("dispatched:" + referenceId + "@" + threadName);
     }
 }

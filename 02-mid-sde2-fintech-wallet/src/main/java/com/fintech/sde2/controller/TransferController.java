@@ -1,5 +1,6 @@
 package com.fintech.sde2.controller;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import com.fintech.sde2.service.ReceiptNotificationService;
 import com.fintech.sde2.service.TransferService;
 import jakarta.validation.Valid;
@@ -18,13 +19,16 @@ public class TransferController {
 
     private final TransferService transferService;
     private final ReceiptNotificationService receiptNotificationService;
+    private final FintechMetrics metrics;
 
     public TransferController(
             TransferService transferService,
-            ReceiptNotificationService receiptNotificationService
+            ReceiptNotificationService receiptNotificationService,
+            FintechMetrics metrics
     ) {
         this.transferService = transferService;
         this.receiptNotificationService = receiptNotificationService;
+        this.metrics = metrics;
     }
 
     public record TransferRequest(
@@ -44,23 +48,32 @@ public class TransferController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public TransferApiResponse executeTransfer(@Valid @RequestBody TransferRequest request) {
-        // 1. DB transaction executes & releases HikariCP connection on return
-        TransferService.TransferReceipt receipt = transferService.transferPessimistic(
-                request.fromWalletId(),
-                request.toWalletId(),
-                request.amount(),
-                request.referenceId()
-        );
+        long startNanos = System.nanoTime();
+        String outcome = "error";
+        try {
+            // 1. DB transaction executes & releases HikariCP connection on return
+            TransferService.TransferReceipt receipt = transferService.transferPessimistic(
+                    request.fromWalletId(),
+                    request.toWalletId(),
+                    request.amount(),
+                    request.referenceId()
+            );
 
-        // 2. Slow downstream webhook/receipt runs asynchronously on bounded thread pool
-        receiptNotificationService.sendTransferReceipt(
-                receipt.referenceId(),
-                receipt.fromWalletId(),
-                receipt.toWalletId(),
-                receipt.amount()
-        );
+            // 2. Slow downstream webhook/receipt runs asynchronously on bounded thread pool
+            receiptNotificationService.sendTransferReceipt(
+                    receipt.referenceId(),
+                    receipt.fromWalletId(),
+                    receipt.toWalletId(),
+                    receipt.amount()
+            );
 
-        return new TransferApiResponse(receipt, true);
+            outcome = "success";
+            metrics.recordAmount("fintech.wallet.transfer.amount", receipt.amount());
+            return new TransferApiResponse(receipt, true);
+        } finally {
+            metrics.increment("fintech.wallet.transfers", "outcome", outcome);
+            metrics.recordDuration("fintech.wallet.transfer.duration", System.nanoTime() - startNanos, "outcome", outcome);
+        }
     }
 
     @PostMapping("/pitfall-demo")
