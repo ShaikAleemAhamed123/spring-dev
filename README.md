@@ -65,7 +65,10 @@ npm run dev
 5. **Render Blueprint & secrets ([`render.yaml`](./render.yaml))**
    - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-public`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
    - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml`, store the value in GitHub **Settings -> Secrets and variables -> Actions**, and map `SYNC_SECRET_<SECRET_NAME>: ${{ secrets.<SECRET_NAME> }}` in [`render-deploy.yml`](./.github/workflows/render-deploy.yml).
-6. **PR merge & first-time launch order**
+6. **Dashboards & telemetry**
+   - Because the service depends on `observability-library`, the 3 shared platform dashboards ([`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json)) cover it automatically via `$application` / `$environment`.
+   - Add domain-specific counters/timers via `MetricsRecorder` (or `MeterRegistry`) and create a domain dashboard (`observability/grafana/dashboards/<domain>-business.json`) if the service introduces a new business domain.
+7. **PR merge & first-time launch order**
    - Open a PR against protected `main` (`PR Checks` must pass before merging).
    - For a brand-new deployable service: push its initial `:latest` image first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set the new GHCR package to **Public**, sync the Blueprint on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
 
@@ -76,14 +79,14 @@ npm run dev
   ```bash
   docker compose -f observability/docker-compose.yml up -d
   ```
-  - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens 3 portable dashboards: **JVM Internals**, **Business Data & HTTP API**, and **Process, OS & Pool Infrastructure**).
+  - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens 3 shared **Platform** dashboards — [`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json) — plus domain dashboards like [`fintech-business.json`](./observability/grafana/dashboards/fintech-business.json)).
   - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081/actuator/prometheus` and `localhost:8082/actuator/prometheus` every `5s`).
 - **Live Render deployments (Grafana Cloud + Grafana Faro):**
   - Add these 3 optional secrets in GitHub **Settings -> Secrets and variables -> Actions** and run `Monorepo Pipeline` (`deploy=true`):
     - `GRAFANA_OTLP_ENDPOINT` — Grafana Cloud OTLP gateway URL (e.g. `https://otlp-gateway-prod-ap-south-1.grafana.net/otlp`)
     - `GRAFANA_OTLP_AUTH_HEADER` — `Basic <base64(instanceId:accessPolicyToken)>`
     - `VITE_FARO_COLLECTOR_URL` — Grafana Cloud Frontend Observability (Faro) collector URL (`https://faro-collector-prod-....grafana.net/collect/...`)
-  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces (the 3 dashboard JSONs in [`observability/grafana/dashboards/`](./observability/grafana/dashboards) use a portable `$datasource` variable so they also work via **Dashboards -> New -> Import** in Grafana Cloud).
+  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces (all 4 dashboard JSONs in [`observability/grafana/dashboards/`](./observability/grafana/dashboards) use a portable `$datasource` variable so they also work via **Dashboards -> New -> Import** in Grafana Cloud).
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 

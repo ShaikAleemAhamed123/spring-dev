@@ -1,7 +1,7 @@
 {
-  "uid": "fintech-infrastructure",
-  "title": "Process, OS & Pool Infrastructure — Compute, Tomcat, HikariCP & Executors",
-  "tags": ["infrastructure", "tomcat", "hikaricp", "executor", "os"],
+  "uid": "platform-infrastructure",
+  "title": "Platform — Process, OS & Pool Infrastructure",
+  "tags": ["platform", "infrastructure", "tomcat", "hikaricp", "executor", "os"],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,

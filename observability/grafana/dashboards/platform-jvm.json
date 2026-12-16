@@ -1,7 +1,7 @@
 {
-  "uid": "fintech-jvm",
-  "title": "JVM Internals — Memory, GC, Threads & Logs",
-  "tags": ["jvm", "micrometer", "spring-boot", "logs"],
+  "uid": "platform-jvm",
+  "title": "Platform — JVM Internals",
+  "tags": ["platform", "jvm", "micrometer", "spring-boot", "logs"],
   "timezone": "browser",
   "schemaVersion": 39,
   "version": 1,
