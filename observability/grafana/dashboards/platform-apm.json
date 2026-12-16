@@ -30,9 +30,9 @@
           "query": "label_values(jvm_memory_used_bytes, environment)",
           "refId": "PrometheusVariableQueryEditor-VariableQuery"
         },
-        "includeAll": true,
-        "multi": true,
-        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "includeAll": false,
+        "multi": false,
+        "current": {},
         "refresh": 2,
         "sort": 1
       },

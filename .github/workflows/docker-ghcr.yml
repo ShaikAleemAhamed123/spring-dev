@@ -19,6 +19,10 @@ on:
         description: 'Docker build context'
         type: string
         default: '.'
+      tag:
+        description: 'Floating image tag to update alongside git SHA (e.g. dev, perf, uat, prd, latest)'
+        type: string
+        default: 'latest'
   workflow_dispatch:
     inputs:
       service:
@@ -37,6 +41,10 @@ on:
         description: 'Docker build context'
         type: string
         default: '.'
+      tag:
+        description: 'Floating image tag to update alongside git SHA (e.g. dev, perf, uat, prd, latest)'
+        type: string
+        default: 'latest'
 
 jobs:
   push:
@@ -54,13 +62,19 @@ jobs:
           SERVICE: ${{ inputs.service }}
           IMAGE_NAME: ${{ inputs.image-name }}
           DOCKERFILE: ${{ inputs.dockerfile }}
+          EXTRA_TAG: ${{ inputs.tag }}
         run: |
           REPO_LOWER="${GITHUB_REPOSITORY,,}"
           RESOLVED_NAME="${IMAGE_NAME:-$(basename "$SERVICE")}"
           NAME_LOWER="${RESOLVED_NAME,,}"
           RESOLVED_DOCKERFILE="${DOCKERFILE:-${SERVICE}/Dockerfile}"
           BASE="ghcr.io/${REPO_LOWER}/${NAME_LOWER}"
-          echo "tags=${BASE}:latest,${BASE}:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+          EXTRA_TAG="${EXTRA_TAG:-latest}"
+          TAGS="${BASE}:${GITHUB_SHA}"
+          if [ "$EXTRA_TAG" != "$GITHUB_SHA" ]; then
+            TAGS="${TAGS},${BASE}:${EXTRA_TAG}"
+          fi
+          echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
           echo "scope=${NAME_LOWER}" >> "$GITHUB_OUTPUT"
           echo "dockerfile=${RESOLVED_DOCKERFILE}" >> "$GITHUB_OUTPUT"
 

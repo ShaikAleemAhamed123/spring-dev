@@ -11,6 +11,9 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.core.env.Environment;
 import org.springframework.util.StringUtils;
 
+import java.util.Arrays;
+import java.util.Set;
+
 /**
  * Auto-configuration for shared service metric tags and domain instrumentation helpers.
  */
@@ -18,13 +21,14 @@ import org.springframework.util.StringUtils;
 @EnableConfigurationProperties(ObservabilityProperties.class)
 public class CommonObservabilityAutoConfiguration {
 
+    private static final Set<String> AUTH_PROFILES = Set.of("no-auth", "test-auth", "auth");
+
     @Bean
     public MeterRegistryCustomizer<MeterRegistry> commonMetricsTags(
             @Value("${spring.application.name:application}") String applicationName,
-            ObservabilityProperties properties,
             Environment environment
     ) {
-        String envTag = resolveEnvironment(properties, environment);
+        String envTag = resolveEnvironment(environment);
         return registry -> registry.config().commonTags(
                 "application", applicationName,
                 "environment", envTag
@@ -37,15 +41,16 @@ public class CommonObservabilityAutoConfiguration {
         return new MetricsRecorder(meterRegistry);
     }
 
-    private static String resolveEnvironment(ObservabilityProperties properties, Environment environment) {
-        if (StringUtils.hasText(properties.environment())) {
-            return properties.environment().trim();
-        }
-        String fromEnv = environment.getProperty("OBSERVABILITY_ENV");
-        if (StringUtils.hasText(fromEnv)) {
-            return fromEnv.trim();
-        }
-        String[] activeProfiles = environment.getActiveProfiles();
-        return activeProfiles.length > 0 ? activeProfiles[0] : "local";
+    /**
+     * Resolves the deployment environment from the active non-auth Spring profile (e.g. 'dev,auth' -> 'dev'),
+     * defaulting to 'local' when only auth profiles or no profiles are active.
+     */
+    private static String resolveEnvironment(Environment environment) {
+        return Arrays.stream(environment.getActiveProfiles())
+                .map(String::trim)
+                .filter(StringUtils::hasText)
+                .filter(profile -> !AUTH_PROFILES.contains(profile))
+                .findFirst()
+                .orElse("local");
     }
 }

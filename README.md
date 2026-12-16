@@ -36,15 +36,17 @@ npm run dev
 
 ## CI/CD & Render Deployment (GHCR)
 
-- **Generic Reusable Workflows** (`.github/workflows/`, usable via `workflow_call` or manual **Run workflow** by passing a `service` folder name):
+- **Generic Reusable Workflows** (`.github/workflows/`, usable via `workflow_call` or manual **Run workflow** by passing a `service` folder name and `environment`):
   - [`maven-ci.yml`](./.github/workflows/maven-ci.yml): Runs Maven CI for a module/folder (`service`, `java-version`, `maven-goal`), automatically resolving `-pl <service> -am` when part of root `pom.xml`.
   - [`node-ci.yml`](./.github/workflows/node-ci.yml): Runs `npm ci` plus `lint`, `test`, and `build` scripts present in `<service>/package.json`.
-  - [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml): Builds `<service>/Dockerfile` and pushes `ghcr.io/<owner>/<repo>/<service>:latest` and `:<sha>`.
-  - [`render-deploy.yml`](./.github/workflows/render-deploy.yml): Resolves a folder or Render service name via [render.yaml](./render.yaml), pushes any matching `sync: false` (or `secret-keys`) GitHub Secrets to Render's runtime env vars, and triggers deployment via the Render REST API using `RENDER_API_KEY`.
+  - [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml): Builds `<service>/Dockerfile` and pushes `ghcr.io/<owner>/<repo>/<service>:<sha>` plus `<tag>` (e.g. `dev`, `perf`, `uat`, `prd`).
+  - [`render-deploy.yml`](./.github/workflows/render-deploy.yml): Resolves a folder or Render service name via `render-<environment>.yaml` under GitHub Environment `environment`, pushes any matching `sync: false` (or `secret-keys`) GitHub Secrets to Render's runtime env vars, and triggers deployment via the Render REST API using `RENDER_API_KEY`.
 - **Pull Request Checks** ([`pr-checks.yml`](./.github/workflows/pr-checks.yml)): Automatically runs `maven-ci` and/or `node-ci` on PRs to `main` based on changed folders (including transitive Maven dependents when shared libraries change) and reports the required `PR Checks` gatekeeper status.
-- **Manual Release Pipeline (`workflow_dispatch` only)** ([`main.yml`](./.github/workflows/main.yml)): Direct pushes to `main` are blocked; trigger manually from GitHub Actions (`Run workflow`) after merging to build/push GHCR images and deploy to Render (`all` or a folder name).
-- **Env vars & secrets**: All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `fromService` URLs) live directly in [render.yaml](./render.yaml); any secret env vars (`sync: false`) stored in GitHub Secrets are synced to Render during CD.
-- **One-time setup**: Add `RENDER_API_KEY` (and any `sync: false` secrets) in GitHub **Settings -> Secrets and variables -> Actions**, ensure all GHCR packages are **Public** (or configure Render Registry Credentials), and sync [render.yaml](./render.yaml) on Render.
+- **Manual Release Pipeline (`workflow_dispatch` only)** ([`main.yml`](./.github/workflows/main.yml)): Direct pushes to `main` are blocked; trigger manually from GitHub Actions (`Run workflow`) choosing target `environment` (`dev`, `perf`, `uat`, `prd`), `service` (`all` or folder name), `deploy`, and optional `image-tag` (to promote an existing SHA without rebuilding).
+- **Per-Environment Render Blueprints (`render-dev.yaml`, `render-perf.yaml`, `render-uat.yaml`, `render-prd.yaml`)**:
+  - Auth profiles (`no-auth`, `test-auth`, `auth`) and environment profiles (`local`, `dev`, `perf`, `uat`, `prd`) are strictly separate and combined in `SPRING_PROFILES_ACTIVE` (`dev,auth`, `perf,test-auth`, `uat,auth`, `prd,auth`) — that single setting controls both Spring Security and the `"environment"` metric tag (no `OBSERVABILITY_ENV` needed; `perf` intentionally uses `test-auth` so concurrent requests generate distinct `perf-<id>@fintech.local` users).
+  - All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_ENV`, `fromService` URLs) live in each environment blueprint; `sync: false` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, optional `PERF_BEARER_TOKEN`) can be configured at repo or GitHub Environment level and are synced during CD.
+- **One-time setup**: Add `RENDER_API_KEY` and any `sync: false` secrets in GitHub **Settings -> Secrets and variables -> Actions** (or per GitHub **Environment**), ensure GHCR packages are **Public**, and connect each `render-<env>.yaml` on Render via **New -> Blueprint** using custom **Blueprint Path** (or update your existing Blueprint's path to [`render-prd.yaml`](./render-prd.yaml)). For Google Sign-In in `dev`/`uat`/`prd`, register each UI `.onrender.com` URL under **Authorized JavaScript origins** in Google Cloud Console.
 
 ## Adding a New Spring Boot Microservice
 
@@ -53,7 +55,7 @@ npm run dev
    - Register `<module>03-<service-name></module>` in root [`pom.xml`](./pom.xml) — [`pr-checks.yml`](./.github/workflows/pr-checks.yml) and [`maven-ci.yml`](./.github/workflows/maven-ci.yml) pick it up automatically.
    - *(If adding a new shared library under `common/`, register it in `<modules>` and `<dependencyManagement>` in root `pom.xml`; PRs touching it will automatically run tests for all dependent services.)*
 2. **Profiles, auth & runtime config**
-   - Do **not** hardcode a default `spring.profiles.active` in `application.yml`; configure `spring.profiles.group` (`dev: no-auth`, `perf: test-auth`, `uat: auth`, `prd: auth`) so a profile is always chosen explicitly at startup.
+   - Do **not** hardcode a default `spring.profiles.active` or `spring.profiles.group` in `application.yml`; require one explicit auth profile (`no-auth`, `test-auth`, `auth`) paired with an optional env profile (`local`, `dev`, `perf`, `uat`, `prd`, e.g. `SPRING_PROFILES_ACTIVE=dev,auth`).
    - Add `application-auth.yml` (`common.auth.google.client-id: ${GOOGLE_CLIENT_ID:}`, `require-verified-email: true`, `default-roles`) and `application-test-auth.yml` (`common.auth.test.bearer-token: ${PERF_BEARER_TOKEN:test-perf-token}`, `default-roles`).
    - Bind `server.port: ${PORT:<unique-local-port>}` and `common.auth.allowed-origins: ${CORS_ALLOWED_ORIGINS:}`, and allow an unauthenticated health endpoint under `common.auth.public-paths` (e.g. `/api/health` or `/actuator/health`).
 3. **Tests & local debug config**
@@ -62,15 +64,15 @@ npm run dev
 4. **Dockerfile & Maven reactor sync**
    - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)), copying `common/authentication-library` and `common/observability-library`.
    - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`).
-5. **Render Blueprint & secrets ([`render.yaml`](./render.yaml))**
-   - Add a `runtime: image` web service entry pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:latest`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-public`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
-   - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in `render.yaml`, store the value in GitHub **Settings -> Secrets and variables -> Actions**, and map `SYNC_SECRET_<SECRET_NAME>: ${{ secrets.<SECRET_NAME> }}` in [`render-deploy.yml`](./.github/workflows/render-deploy.yml).
+5. **Render Blueprints & secrets (`render-<env>.yaml`)**
+   - Add a `runtime: image` web service entry to [`render-dev.yaml`](./render-dev.yaml), [`render-perf.yaml`](./render-perf.yaml), [`render-uat.yaml`](./render-uat.yaml), and [`render-prd.yaml`](./render-prd.yaml) pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:<env>`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-<env>`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
+   - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in each blueprint, store the value in GitHub **Settings -> Secrets and variables -> Actions** (repo or environment), and map `SYNC_SECRET_<SECRET_NAME>: ${{ secrets.<SECRET_NAME> }}` in [`render-deploy.yml`](./.github/workflows/render-deploy.yml).
 6. **Dashboards & telemetry**
-   - Because the service depends on `observability-library`, the 3 shared platform dashboards ([`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json)) cover it automatically via `$application` / `$environment`.
+   - Because the service depends on `observability-library`, the 3 shared platform dashboards ([`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json)) cover it automatically via single-select `$environment` (`local`, `dev`, `perf`, `uat`, `prd`) and `$application`.
    - Add domain-specific counters/timers via `MetricsRecorder` (or `MeterRegistry`) and create a domain dashboard (`observability/grafana/dashboards/<domain>-business.json`) if the service introduces a new business domain.
 7. **PR merge & first-time launch order**
    - Open a PR against protected `main` (`PR Checks` must pass before merging).
-   - For a brand-new deployable service: push its initial `:latest` image first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set the new GHCR package to **Public**, sync the Blueprint on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
+   - For a brand-new deployable service or new environment blueprint: push initial `:<env>` images first via [`docker-ghcr.yml`](./.github/workflows/docker-ghcr.yml) (or [`main.yml`](./.github/workflows/main.yml) with `deploy=false`), set any new GHCR package to **Public**, sync `render-<env>.yaml` on Render (`Manual sync` if Auto-Sync is off) so Render creates the service, and then run [`main.yml`](./.github/workflows/main.yml) (`deploy=true`) for deployments.
 
 ## Observability & Dashboards
 

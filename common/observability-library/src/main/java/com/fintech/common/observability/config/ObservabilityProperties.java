@@ -8,7 +8,6 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  */
 @ConfigurationProperties(prefix = "common.observability")
 public record ObservabilityProperties(
-        @DefaultValue("") String environment,
         @DefaultValue("") String otlpEndpoint,
         @DefaultValue("") String otlpAuthHeader
 ) {

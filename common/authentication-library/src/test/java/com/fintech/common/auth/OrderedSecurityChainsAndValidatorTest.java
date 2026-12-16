@@ -96,12 +96,43 @@ class OrderedSecurityChainsAndValidatorTest {
 
     @Test
     void failsFastWhenNoAuthProfileIsActive() {
-        contextRunner.run(context -> {
-            assertThat(context).hasFailed();
-            assertThat(context.getStartupFailure())
-                    .hasRootCauseInstanceOf(IllegalStateException.class)
-                    .hasStackTraceContaining("No auth profile active");
-        });
+        contextRunner
+                .withPropertyValues("spring.profiles.active=dev")
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(IllegalStateException.class)
+                            .hasStackTraceContaining("No auth profile active");
+                });
+    }
+
+    @Test
+    void failsFastWhenMultipleAuthProfilesAreActive() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=dev,no-auth,auth",
+                        "common.auth.google.client-id=client-123"
+                )
+                .run(context -> {
+                    assertThat(context).hasFailed();
+                    assertThat(context.getStartupFailure())
+                            .hasRootCauseInstanceOf(IllegalStateException.class)
+                            .hasStackTraceContaining("Multiple auth profiles active");
+                });
+    }
+
+    @Test
+    void supportsCombiningAnyEnvProfileWithOneAuthProfile() {
+        contextRunner
+                .withPropertyValues(
+                        "spring.profiles.active=dev,auth",
+                        "common.auth.google.client-id=client-123"
+                )
+                .run(context -> {
+                    assertThat(context).hasNotFailed();
+                    assertThat(context).hasBean("googleOAuthSecurityFilterChain");
+                    assertThat(context).doesNotHaveBean("noAuthSecurityFilterChain");
+                });
     }
 
     private static Jwt jwt(String issuer, String aud, String email, boolean verified) {
