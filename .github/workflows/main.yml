@@ -17,8 +17,12 @@ on:
         description: 'Folder name (e.g. 01-junior-expense-tracker, fintech-ui) or all'
         type: string
         default: 'all'
+      push-images:
+        description: 'Build and push GHCR images after CI passes (ignored when image-tag is set)'
+        type: boolean
+        default: true
       deploy:
-        description: 'Build/push GHCR images and trigger Render deploy after CI passes'
+        description: 'Trigger Render deployment after CI/image steps pass'
         type: boolean
         default: true
       image-tag:
@@ -136,7 +140,7 @@ jobs:
     needs: [discover, maven-ci, node-ci]
     if: >-
       !cancelled() &&
-      inputs.deploy &&
+      inputs.push-images &&
       inputs.image-tag == '' &&
       needs.discover.result == 'success' &&
       needs.discover.outputs.has_docker == 'true' &&
@@ -159,7 +163,7 @@ jobs:
       needs.discover.outputs.has_docker == 'true' &&
       (needs.maven-ci.result == 'success' || needs.maven-ci.result == 'skipped') &&
       (needs.node-ci.result == 'success' || needs.node-ci.result == 'skipped') &&
-      (needs.docker-ghcr.result == 'success' || (inputs.image-tag != '' && needs.docker-ghcr.result == 'skipped'))
+      (needs.docker-ghcr.result == 'success' || (!inputs.push-images || inputs.image-tag != '') && needs.docker-ghcr.result == 'skipped')
     strategy:
       fail-fast: false
       matrix:
@@ -169,7 +173,7 @@ jobs:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
       blueprint: ${{ needs.discover.outputs.blueprint }}
-      image-tag: ${{ inputs.image-tag || github.sha }}
+      image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
     secrets: inherit
 
   deploy-static:
@@ -188,5 +192,5 @@ jobs:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
       blueprint: ${{ needs.discover.outputs.blueprint }}
-      image-tag: ${{ inputs.image-tag || github.sha }}
+      image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
     secrets: inherit
