@@ -1,6 +1,6 @@
 package com.fintech.sde2.service;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Async;
@@ -13,9 +13,9 @@ import java.util.concurrent.CompletableFuture;
 public class ReceiptNotificationService {
 
     private static final Logger log = LoggerFactory.getLogger(ReceiptNotificationService.class);
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
-    public ReceiptNotificationService(FintechMetrics metrics) {
+    public ReceiptNotificationService(MetricsRecorder metrics) {
         this.metrics = metrics;
     }
 

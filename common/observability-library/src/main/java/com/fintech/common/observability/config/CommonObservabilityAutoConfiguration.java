@@ -1,6 +1,6 @@
 package com.fintech.common.observability.config;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.actuate.autoconfigure.metrics.MeterRegistryCustomizer;
@@ -20,7 +20,7 @@ public class CommonObservabilityAutoConfiguration {
 
     @Bean
     public MeterRegistryCustomizer<MeterRegistry> commonMetricsTags(
-            @Value("${spring.application.name:fintech-service}") String applicationName,
+            @Value("${spring.application.name:application}") String applicationName,
             ObservabilityProperties properties,
             Environment environment
     ) {
@@ -33,8 +33,8 @@ public class CommonObservabilityAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public FintechMetrics fintechMetrics(MeterRegistry meterRegistry) {
-        return new FintechMetrics(meterRegistry);
+    public MetricsRecorder metricsRecorder(MeterRegistry meterRegistry) {
+        return new MetricsRecorder(meterRegistry);
     }
 
     private static String resolveEnvironment(ObservabilityProperties properties, Environment environment) {

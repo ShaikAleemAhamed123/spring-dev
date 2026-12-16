@@ -48,6 +48,6 @@ class WalletObservabilityIntegrationTest {
                 .andExpect(content().string(containsString("hikaricp_connections")))
                 .andExpect(content().string(containsString("fintech_wallet_query_statements")))
                 .andExpect(content().string(containsString("fintech_wallet_transfers_total")))
-                .andExpect(content().string(containsString("fintech_wallet_transfer_duration")));
+                .andExpect(content().string(containsString("fintech_wallet_transfer_duration_seconds_bucket")));
     }
 }

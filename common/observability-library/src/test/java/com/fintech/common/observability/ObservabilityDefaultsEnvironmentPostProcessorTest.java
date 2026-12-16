@@ -23,8 +23,11 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
 
         assertThat(env.getProperty("management.endpoints.web.exposure.include"))
                 .isEqualTo("health,info,metrics,prometheus");
+        assertThat(env.getPropertySources().contains("commonObservabilityDefaults")).isTrue();
         assertThat(env.getProperty("management.metrics.distribution.percentiles-histogram.http.server.requests"))
                 .isEqualTo("true");
+        assertThat(env.getProperty("management.metrics.distribution.percentiles-histogram.fintech"))
+                .isNull();
         assertThat(env.getProperty("management.otlp.metrics.export.enabled")).isEqualTo("false");
         assertThat(env.getProperty("management.otlp.tracing.export.enabled")).isEqualTo("false");
         assertThat(env.getProperty("management.otlp.logging.export.enabled")).isEqualTo("false");

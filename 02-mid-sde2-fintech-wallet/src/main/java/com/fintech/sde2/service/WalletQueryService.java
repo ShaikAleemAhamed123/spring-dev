@@ -1,6 +1,6 @@
 package com.fintech.sde2.service;
 
-import com.fintech.common.observability.metrics.FintechMetrics;
+import com.fintech.common.observability.metrics.MetricsRecorder;
 import com.fintech.sde2.domain.Wallet;
 import com.fintech.sde2.repository.WalletRepository;
 import jakarta.persistence.EntityManagerFactory;
@@ -20,13 +20,13 @@ public class WalletQueryService {
     private final WalletRepository walletRepository;
     private final EntityManagerFactory entityManagerFactory;
     private final JdbcTemplate jdbcTemplate;
-    private final FintechMetrics metrics;
+    private final MetricsRecorder metrics;
 
     public WalletQueryService(
             WalletRepository walletRepository,
             EntityManagerFactory entityManagerFactory,
             JdbcTemplate jdbcTemplate,
-            FintechMetrics metrics
+            MetricsRecorder metrics
     ) {
         this.walletRepository = walletRepository;
         this.entityManagerFactory = entityManagerFactory;

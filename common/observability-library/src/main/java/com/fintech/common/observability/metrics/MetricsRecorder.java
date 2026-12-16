@@ -6,18 +6,20 @@ import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.util.Objects;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 /**
- * Domain-level Micrometer helper for consistent counters, timers, and amount summaries across services.
+ * Generic Micrometer helper providing uniform counter, timer, and summary recording across services.
  */
-public class FintechMetrics {
+public class MetricsRecorder {
 
     private final MeterRegistry meterRegistry;
 
-    public FintechMetrics(MeterRegistry meterRegistry) {
-        this.meterRegistry = meterRegistry;
+    public MetricsRecorder(MeterRegistry meterRegistry) {
+        this.meterRegistry = Objects.requireNonNull(meterRegistry, "meterRegistry must not be null");
     }
 
     public void increment(String name, String... tags) {
@@ -34,11 +36,14 @@ public class FintechMetrics {
                 .record(elapsedNanos, TimeUnit.NANOSECONDS);
     }
 
-    public void recordAmount(String name, BigDecimal amount, String... tags) {
-        if (amount == null) {
+    public void recordDuration(String name, Duration duration, String... tags) {
+        if (duration == null) {
             return;
         }
-        recordValue(name, amount.doubleValue(), tags);
+        Timer.builder(name)
+                .tags(tags)
+                .register(meterRegistry)
+                .record(duration);
     }
 
     public void recordValue(String name, double value, String... tags) {
@@ -46,6 +51,13 @@ public class FintechMetrics {
                 .tags(tags)
                 .register(meterRegistry)
                 .record(value);
+    }
+
+    public void recordValue(String name, BigDecimal value, String... tags) {
+        if (value == null) {
+            return;
+        }
+        recordValue(name, value.doubleValue(), tags);
     }
 
     public <T> T time(String timerName, Supplier<T> action, String... tags) {

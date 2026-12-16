@@ -48,3 +48,10 @@ common:
       - /api/health
     required-roles:
       - ENGINEER
+
+management:
+  metrics:
+    distribution:
+      percentiles-histogram:
+        fintech: true
+
