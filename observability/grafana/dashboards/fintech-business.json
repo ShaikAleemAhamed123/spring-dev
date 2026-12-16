@@ -1,0 +1,261 @@
+{
+  "uid": "fintech-business",
+  "title": "Fintech — Business Metrics (Wallet & Expenses)",
+  "tags": ["fintech", "business", "wallet", "expenses"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-15m", "to": "now" },
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "label": "Prometheus",
+        "type": "datasource",
+        "query": "prometheus",
+        "current": { "selected": false, "text": "Prometheus", "value": "prometheus" },
+        "hide": 0,
+        "includeAll": false,
+        "multi": false,
+        "refresh": 1
+      },
+      {
+        "name": "environment",
+        "label": "Environment",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": {
+          "qryType": 1,
+          "query": "label_values(jvm_memory_used_bytes, environment)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "includeAll": true,
+        "multi": true,
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "refresh": 2,
+        "sort": 1
+      },
+      {
+        "name": "application",
+        "label": "Service",
+        "type": "query",
+        "datasource": { "type": "prometheus", "uid": "${datasource}" },
+        "query": {
+          "qryType": 1,
+          "query": "label_values(jvm_memory_used_bytes{environment=~\"$environment\"}, application)",
+          "refId": "PrometheusVariableQueryEditor-VariableQuery"
+        },
+        "includeAll": true,
+        "multi": true,
+        "current": { "selected": true, "text": "All", "value": "$__all" },
+        "refresh": 2,
+        "sort": 1
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Transferred Volume ($)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum(fintech_wallet_transfer_amount_sum{application=~\"$application\",environment=~\"$environment\"})",
+          "legendFormat": "Transferred",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 } }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Recorded Expenses ($)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum(fintech_expense_recorded_amount_sum{application=~\"$application\",environment=~\"$environment\"})",
+          "legendFormat": "Expenses",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 } }
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Wallet Transfer p95 Latency",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(fintech_wallet_transfer_duration_seconds_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "p95",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Async Receipt Notifications Sent",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum(fintech_wallet_notifications_total{application=~\"$application\",environment=~\"$environment\"})",
+          "legendFormat": "Async Receipts",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 } }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Wallet Transfers by Outcome (Rate)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 0, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (application, outcome) (rate(fintech_wallet_transfers_total{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "{{application}} {{outcome}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Business Operation Duration (Transfer & Expense p95 / p50)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 12, "y": 4, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.95, sum by (le, outcome) (rate(fintech_wallet_transfer_duration_seconds_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "transfer ({{outcome}}) p95",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.50, sum by (le, outcome) (rate(fintech_wallet_transfer_duration_seconds_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "transfer ({{outcome}}) p50",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.95, sum by (le, operation) (rate(fintech_expense_operation_duration_seconds_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "expense ({{operation}}) p95",
+          "refId": "C"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "s" } }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "SQL Prepared Statements per Query Strategy (N+1 Detector)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (application, strategy) (rate(fintech_wallet_query_statements_sum{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])) / clamp_min(sum by (application, strategy) (rate(fintech_wallet_query_statements_count{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])), 1e-6)",
+          "legendFormat": "{{application}} {{strategy}}",
+          "refId": "A"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "short", "decimals": 1 } }
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Wallet Domain Errors (409 / 422) & Limit Updates",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (error_code, status) (rate(fintech_wallet_errors_total{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "error {{error_code}} ({{status}})",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (outcome) (rate(fintech_wallet_limit_updates_total{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "limit_update ({{outcome}})",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 9,
+      "type": "timeseries",
+      "title": "Expense & Account Operations by Type & Outcome",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (operation, outcome) (rate(fintech_expense_operations_total{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "expense:{{operation}} ({{outcome}})",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum by (operation, outcome) (rate(fintech_account_operations_total{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval]))",
+          "legendFormat": "account:{{operation}} ({{outcome}})",
+          "refId": "B"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "ops" } }
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "Average & p95 Transaction Amount ($)",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 8 },
+      "targets": [
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum(rate(fintech_wallet_transfer_amount_sum{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])) / clamp_min(sum(rate(fintech_wallet_transfer_amount_count{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])), 1e-6)",
+          "legendFormat": "transfer avg ($)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(fintech_wallet_transfer_amount_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "transfer p95 ($)",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "sum(rate(fintech_expense_recorded_amount_sum{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])) / clamp_min(sum(rate(fintech_expense_recorded_amount_count{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])), 1e-6)",
+          "legendFormat": "expense avg ($)",
+          "refId": "C"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "${datasource}" },
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(fintech_expense_recorded_amount_bucket{application=~\"$application\",environment=~\"$environment\"}[$__rate_interval])))",
+          "legendFormat": "expense p95 ($)",
+          "refId": "D"
+        }
+      ],
+      "fieldConfig": { "defaults": { "unit": "currencyUSD" } }
+    }
+  ]
+}
