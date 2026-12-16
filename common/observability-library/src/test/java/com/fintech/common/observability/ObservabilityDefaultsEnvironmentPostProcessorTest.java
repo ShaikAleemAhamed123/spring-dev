@@ -28,6 +28,7 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
                 .isEqualTo("true");
         assertThat(env.getProperty("management.metrics.distribution.percentiles-histogram.fintech"))
                 .isNull();
+        assertThat(env.getProperty("server.tomcat.mbeanregistry.enabled")).isEqualTo("true");
         assertThat(env.getProperty("management.otlp.metrics.export.enabled")).isEqualTo("false");
         assertThat(env.getProperty("management.otlp.tracing.export.enabled")).isEqualTo("false");
         assertThat(env.getProperty("management.otlp.logging.export.enabled")).isEqualTo("false");
