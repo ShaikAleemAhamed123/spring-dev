@@ -8,7 +8,7 @@ import {
   makeExpense,
   makeHealthStatus,
   makePoolDiagnostics,
-} from '@/test/fixtures'
+} from '@tests/fixtures'
 
 async function importFreshApp() {
   vi.resetModules()

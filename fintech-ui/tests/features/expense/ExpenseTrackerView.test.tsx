@@ -2,7 +2,7 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { ExpenseTrackerView } from '@/features/expense/ExpenseTrackerView'
-import { createMockExpenseApi, makeAccount, makeExpense } from '@/test/fixtures'
+import { createMockExpenseApi, makeAccount, makeExpense } from '@tests/fixtures'
 import { ApiError } from '@/types/api'
 
 describe('ExpenseTrackerView', () => {
