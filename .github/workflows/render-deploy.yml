@@ -30,6 +30,9 @@ on:
         type: string
         default: ''
 
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Render (${{ inputs.service }})
@@ -40,7 +43,10 @@ jobs:
       - name: Sync secrets and trigger Render deployment
         env:
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          SECRETS_JSON: ${{ toJSON(secrets) }}
+          # Map every `sync: false` secret explicitly rather than dumping the entire secrets context
+          SYNC_SECRET_GRAFANA_OTLP_ENDPOINT: ${{ secrets.GRAFANA_OTLP_ENDPOINT }}
+          SYNC_SECRET_GRAFANA_OTLP_AUTH_HEADER: ${{ secrets.GRAFANA_OTLP_AUTH_HEADER }}
+          SYNC_SECRET_VITE_FARO_COLLECTOR_URL: ${{ secrets.VITE_FARO_COLLECTOR_URL }}
           INPUT_SERVICE: ${{ inputs.service }}
           IMAGE_TAG: ${{ inputs.image-tag }}
           SECRET_KEYS: ${{ inputs.secret-keys }}
@@ -53,7 +59,11 @@ jobs:
             input = ENV.fetch("INPUT_SERVICE")
             tag = ENV["IMAGE_TAG"].to_s
             api_key = ENV.fetch("RENDER_API_KEY")
-            gh_secrets = JSON.parse(ENV.fetch("SECRETS_JSON"))
+            secret_prefix = "SYNC_SECRET_"
+            gh_secrets = ENV.each_with_object({}) do |(env_key, val), acc|
+              next unless env_key.start_with?(secret_prefix)
+              acc[env_key.delete_prefix(secret_prefix)] = val
+            end
             explicit_keys = ENV["SECRET_KEYS"].to_s.split(",").map(&:strip).reject(&:empty?)
 
             def render_request(method, path, api_key, body = nil)
@@ -99,7 +109,13 @@ jobs:
             # Sync any secrets declared as `sync: false` in render.yaml (inline or via fromGroup) or passed via secret-keys
             svc_env_vars = svc_cfg ? Array(svc_cfg["envVars"]).flat_map { |e| e["fromGroup"] ? Array(env_groups[e["fromGroup"]]) : [e] } : []
             sync_false_keys = svc_env_vars.select { |e| e["sync"] == false }.map { |e| e["key"] }
-            keys_to_sync = (sync_false_keys + explicit_keys).uniq.select { |k| gh_secrets[k] && !gh_secrets[k].empty? }
+            requested_keys = (sync_false_keys + explicit_keys).uniq
+            requested_keys.each do |k|
+              unless gh_secrets.key?(k)
+                puts "::warning::Secret #{k} is declared for #{target_name} but not mapped in render-deploy.yml env (add #{secret_prefix}#{k})"
+              end
+            end
+            keys_to_sync = requested_keys.select { |k| gh_secrets[k] && !gh_secrets[k].empty? }
 
             unless keys_to_sync.empty?
               existing = render_request(:get, "/services/#{service_id}/env-vars?limit=100", api_key)

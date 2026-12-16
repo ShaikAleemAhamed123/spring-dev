@@ -42,6 +42,7 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
         processor.postProcessEnvironment(env, new SpringApplication());
 
         assertThat(env.getProperty("management.otlp.metrics.export.enabled")).isEqualTo("true");
+        assertThat(env.getProperty("management.otlp.metrics.export.base-time-unit")).isEqualTo("seconds");
         assertThat(env.getProperty("management.otlp.metrics.export.url"))
                 .isEqualTo("https://otlp-gateway-prod.grafana.net/otlp/v1/metrics");
         assertThat(env.getProperty("management.otlp.tracing.endpoint"))
@@ -53,6 +54,24 @@ class ObservabilityDefaultsEnvironmentPostProcessorTest {
         assertThat(env.getProperty("management.otlp.tracing.headers.Authorization"))
                 .isEqualTo("Basic dXNlcjp0b2tlbg==");
         assertThat(env.getProperty("logging.structured.format.console")).isEqualTo("ecs");
+    }
+
+    @Test
+    void normalizesWrappedOrPrefixedGrafanaOtlpAuthHeaders() {
+        MockEnvironment env = new MockEnvironment()
+                .withProperty("GRAFANA_OTLP_ENDPOINT", "\"https://otlp-gateway-prod.grafana.net/otlp/\"")
+                .withProperty("GRAFANA_OTLP_AUTH_HEADER", "\"Authorization=Basic%20sample-token\"");
+
+        processor.postProcessEnvironment(env, new SpringApplication());
+
+        assertThat(env.getProperty("management.otlp.metrics.export.url"))
+                .isEqualTo("https://otlp-gateway-prod.grafana.net/otlp/v1/metrics");
+        assertThat(env.getProperty("management.otlp.metrics.export.headers.Authorization"))
+                .isEqualTo("Basic sample-token");
+        assertThat(env.getProperty("management.otlp.tracing.headers.Authorization"))
+                .isEqualTo("Basic sample-token");
+        assertThat(env.getProperty("management.otlp.logging.headers.Authorization"))
+                .isEqualTo("Basic sample-token");
     }
 
     @Test
