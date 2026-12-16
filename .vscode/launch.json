@@ -7,7 +7,7 @@
             "request": "launch",
             "mainClass": "com.fintech.junior.JuniorExpenseTrackerApplication",
             "projectName": "com.fintech.benchmark-junior-expense-tracker",
-            "vmArgs": "-Dspring.profiles.active=no-auth",
+            "vmArgs": "-Dspring.profiles.active=local,no-auth",
             "cwd": "${workspaceFolder}/01-junior-expense-tracker",
             "console": "integratedTerminal"
         },
@@ -17,7 +17,7 @@
             "request": "launch",
             "mainClass": "com.fintech.junior.JuniorExpenseTrackerApplication",
             "projectName": "com.fintech.benchmark-junior-expense-tracker",
-            "vmArgs": "-Dspring.profiles.active=test-auth",
+            "vmArgs": "-Dspring.profiles.active=local,test-auth",
             "cwd": "${workspaceFolder}/01-junior-expense-tracker",
             "console": "integratedTerminal"
         },
@@ -27,7 +27,7 @@
             "request": "launch",
             "mainClass": "com.fintech.sde2.MidSde2WalletApplication",
             "projectName": "com.fintech.benchmark-mid-sde2-fintech-wallet",
-            "vmArgs": "-Dspring.profiles.active=no-auth",
+            "vmArgs": "-Dspring.profiles.active=local,no-auth",
             "cwd": "${workspaceFolder}/02-mid-sde2-fintech-wallet",
             "console": "integratedTerminal"
         },
@@ -37,7 +37,7 @@
             "request": "launch",
             "mainClass": "com.fintech.sde2.MidSde2WalletApplication",
             "projectName": "com.fintech.benchmark-mid-sde2-fintech-wallet",
-            "vmArgs": "-Dspring.profiles.active=test-auth",
+            "vmArgs": "-Dspring.profiles.active=local,test-auth",
             "cwd": "${workspaceFolder}/02-mid-sde2-fintech-wallet",
             "console": "integratedTerminal"
         },

@@ -25,9 +25,9 @@ mvn test
 # Package & install all modules into ~/.m2 (required once before running a single submodule directly)
 mvn install
 
-# Run either service from the root workspace (explicit profile required: no-auth, test-auth, or auth)
-mvn -pl 01-junior-expense-tracker spring-boot:run -Dspring-boot.run.profiles=no-auth
-mvn -pl 02-mid-sde2-fintech-wallet spring-boot:run -Dspring-boot.run.profiles=no-auth
+# Run either service from the root workspace (explicit auth profile required; combine with local/dev/perf/uat/prd)
+mvn -pl 01-junior-expense-tracker spring-boot:run -Dspring-boot.run.profiles=local,no-auth
+mvn -pl 02-mid-sde2-fintech-wallet spring-boot:run -Dspring-boot.run.profiles=local,no-auth
 
 # Run the React + shadcn/ui frontend (expects backends on 8081 / 8082)
 cd ~/dev/fintech-ui

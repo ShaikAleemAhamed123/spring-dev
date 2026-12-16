@@ -136,9 +136,13 @@ jobs:
             abort("Render service not found: #{target_name} (from #{blueprint_path})") unless match
             service_id = match.dig("service", "id")
 
-            # Sync any secrets declared as `sync: false` in the env blueprint (inline or via fromGroup) or passed via secret-keys
+            # Sync explicit blueprint `value:` env vars (including fromGroup) and `sync: false` secrets onto the service
             svc_env_vars = svc_cfg ? Array(svc_cfg["envVars"]).flat_map { |e| e["fromGroup"] ? Array(env_groups[e["fromGroup"]]) : [e] } : []
-            sync_false_keys = svc_env_vars.select { |e| e["sync"] == false }.map { |e| e["key"] }
+            blueprint_values = svc_env_vars.each_with_object({}) do |e, acc|
+              next unless e.is_a?(Hash) && e["key"] && e.key?("value")
+              acc[e["key"]] = e["value"].to_s
+            end
+            sync_false_keys = svc_env_vars.select { |e| e.is_a?(Hash) && e["sync"] == false }.map { |e| e["key"] }
             requested_keys = (sync_false_keys + explicit_keys).uniq
             requested_keys.each do |k|
               unless gh_secrets.key?(k)
@@ -147,17 +151,23 @@ jobs:
             end
             keys_to_sync = requested_keys.select { |k| gh_secrets[k] && !gh_secrets[k].empty? }
 
-            unless keys_to_sync.empty?
+            unless blueprint_values.empty? && keys_to_sync.empty?
               existing = render_request(:get, "/services/#{service_id}/env-vars?limit=100", api_key)
               merged = {}
               existing.each do |item|
                 ev = item["envVar"] || item
                 merged[ev["key"]] = ev["value"] if ev["key"]
               end
+              before = merged.dup
+              blueprint_values.each { |k, v| merged[k] = v }
               keys_to_sync.each { |k| merged[k] = gh_secrets[k] }
-              payload_env = merged.map { |k, v| { "key" => k, "value" => v } }
-              render_request(:put, "/services/#{service_id}/env-vars", api_key, payload_env)
-              puts "Synced #{keys_to_sync.size} secret env var(s) to #{target_name}: #{keys_to_sync.join(", ")}"
+              if merged != before
+                payload_env = merged.map { |k, v| { "key" => k, "value" => v } }
+                render_request(:put, "/services/#{service_id}/env-vars", api_key, payload_env)
+                puts "Synced env var(s) to #{target_name}: blueprint=[#{blueprint_values.keys.join(", ")}] secrets=[#{keys_to_sync.join(", ")}]"
+              else
+                puts "Env var(s) already up to date for #{target_name}"
+              end
             end
 
             payload = {}
