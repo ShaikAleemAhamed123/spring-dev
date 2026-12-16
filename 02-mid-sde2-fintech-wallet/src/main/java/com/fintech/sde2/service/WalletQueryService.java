@@ -1,5 +1,6 @@
 package com.fintech.sde2.service;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import com.fintech.sde2.domain.Wallet;
 import com.fintech.sde2.repository.WalletRepository;
 import jakarta.persistence.EntityManagerFactory;
@@ -11,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.function.Supplier;
 
 @Service
 public class WalletQueryService {
@@ -18,15 +20,18 @@ public class WalletQueryService {
     private final WalletRepository walletRepository;
     private final EntityManagerFactory entityManagerFactory;
     private final JdbcTemplate jdbcTemplate;
+    private final FintechMetrics metrics;
 
     public WalletQueryService(
             WalletRepository walletRepository,
             EntityManagerFactory entityManagerFactory,
-            JdbcTemplate jdbcTemplate
+            JdbcTemplate jdbcTemplate,
+            FintechMetrics metrics
     ) {
         this.walletRepository = walletRepository;
         this.entityManagerFactory = entityManagerFactory;
         this.jdbcTemplate = jdbcTemplate;
+        this.metrics = metrics;
     }
 
     public record WalletSummary(Long id, String ownerCode, String ownerName, BigDecimal balance, BigDecimal dailyLimit, int entryCount) {
@@ -43,11 +48,7 @@ public class WalletQueryService {
      */
     @Transactional(readOnly = true)
     public QueryBenchmarkResult fetchWithNPlusOne() {
-        Statistics stats = resetAndGetStats();
-        List<WalletSummary> summaries = walletRepository.findAll().stream()
-                .map(WalletSummary::from)
-                .toList();
-        return new QueryBenchmarkResult("N_PLUS_ONE_NAIVE", stats.getPrepareStatementCount(), summaries);
+        return runStrategy("N_PLUS_ONE_NAIVE", walletRepository::findAll);
     }
 
     /**
@@ -55,11 +56,7 @@ public class WalletQueryService {
      */
     @Transactional(readOnly = true)
     public QueryBenchmarkResult fetchWithJoinFetch() {
-        Statistics stats = resetAndGetStats();
-        List<WalletSummary> summaries = walletRepository.findAllWithEntriesJoinFetch().stream()
-                .map(WalletSummary::from)
-                .toList();
-        return new QueryBenchmarkResult("JOIN_FETCH", stats.getPrepareStatementCount(), summaries);
+        return runStrategy("JOIN_FETCH", walletRepository::findAllWithEntriesJoinFetch);
     }
 
     /**
@@ -67,11 +64,17 @@ public class WalletQueryService {
      */
     @Transactional(readOnly = true)
     public QueryBenchmarkResult fetchWithEntityGraph() {
+        return runStrategy("ENTITY_GRAPH", walletRepository::findAllWithEntriesEntityGraph);
+    }
+
+    private QueryBenchmarkResult runStrategy(String strategy, Supplier<List<Wallet>> query) {
         Statistics stats = resetAndGetStats();
-        List<WalletSummary> summaries = walletRepository.findAllWithEntriesEntityGraph().stream()
+        List<WalletSummary> summaries = query.get().stream()
                 .map(WalletSummary::from)
                 .toList();
-        return new QueryBenchmarkResult("ENTITY_GRAPH", stats.getPrepareStatementCount(), summaries);
+        long statementCount = stats.getPrepareStatementCount();
+        metrics.recordValue("fintech.wallet.query.statements", statementCount, "strategy", strategy);
+        return new QueryBenchmarkResult(strategy, statementCount, summaries);
     }
 
     /**

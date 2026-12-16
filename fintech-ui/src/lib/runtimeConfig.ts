@@ -2,6 +2,9 @@ export interface AppRuntimeConfig {
   VITE_EXPENSE_API_BASE_URL?: string
   VITE_WALLET_API_BASE_URL?: string
   VITE_GOOGLE_CLIENT_ID?: string
+  VITE_FARO_COLLECTOR_URL?: string
+  VITE_FARO_APP_NAME?: string
+  VITE_FARO_ENV?: string
 }
 
 declare global {

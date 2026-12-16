@@ -1,5 +1,6 @@
 package com.fintech.sde2.controller;
 
+import com.fintech.common.observability.metrics.FintechMetrics;
 import com.fintech.sde2.domain.Wallet;
 import com.fintech.sde2.service.TransferService;
 import com.fintech.sde2.service.WalletQueryService;
@@ -18,10 +19,16 @@ public class WalletController {
 
     private final WalletQueryService walletQueryService;
     private final TransferService transferService;
+    private final FintechMetrics metrics;
 
-    public WalletController(WalletQueryService walletQueryService, TransferService transferService) {
+    public WalletController(
+            WalletQueryService walletQueryService,
+            TransferService transferService,
+            FintechMetrics metrics
+    ) {
         this.walletQueryService = walletQueryService;
         this.transferService = transferService;
+        this.metrics = metrics;
     }
 
     public record UpdateLimitRequest(@NotNull @DecimalMin("1.00") BigDecimal dailyLimit) {
@@ -57,6 +64,7 @@ public class WalletController {
             @Valid @RequestBody UpdateLimitRequest request
     ) {
         Wallet updated = transferService.updateDailyLimitOptimistic(id, request.dailyLimit());
+        metrics.increment("fintech.wallet.limit.updates", "outcome", "success");
         return new LimitUpdateResponse(updated.getId(), updated.getDailyLimit(), updated.getVersion());
     }
 }

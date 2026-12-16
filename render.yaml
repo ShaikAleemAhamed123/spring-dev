@@ -7,6 +7,8 @@ envVarGroups:
         value: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
       - key: CORS_ALLOWED_ORIGINS
         value: https://*.onrender.com
+      - key: OBSERVABILITY_ENV
+        value: render
 
 services:
   - type: web
@@ -18,6 +20,10 @@ services:
     healthCheckPath: /actuator/health
     envVars:
       - fromGroup: fintech-backend-public
+      - key: GRAFANA_OTLP_ENDPOINT
+        sync: false
+      - key: GRAFANA_OTLP_AUTH_HEADER
+        sync: false
 
   - type: web
     name: fintech-wallet-engine
@@ -28,6 +34,10 @@ services:
     healthCheckPath: /api/health
     envVars:
       - fromGroup: fintech-backend-public
+      - key: GRAFANA_OTLP_ENDPOINT
+        sync: false
+      - key: GRAFANA_OTLP_AUTH_HEADER
+        sync: false
 
   - type: web
     name: fintech-console-ui
@@ -49,3 +59,9 @@ services:
           envVarKey: RENDER_EXTERNAL_URL
       - key: VITE_GOOGLE_CLIENT_ID
         value: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
+      - key: VITE_FARO_APP_NAME
+        value: fintech-console-ui
+      - key: VITE_FARO_ENV
+        value: render
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false

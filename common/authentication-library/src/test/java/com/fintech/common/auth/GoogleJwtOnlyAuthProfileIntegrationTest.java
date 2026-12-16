@@ -66,7 +66,7 @@ class GoogleJwtOnlyAuthProfileIntegrationTest {
         mockMvc.perform(options("/api/protected")
                         .header("Origin", "https://fintech-console-ui.onrender.com")
                         .header("Access-Control-Request-Method", "GET")
-                        .header("Access-Control-Request-Headers", "Authorization"))
+                        .header("Access-Control-Request-Headers", "Authorization,traceparent,tracestate"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "https://fintech-console-ui.onrender.com"));
 
