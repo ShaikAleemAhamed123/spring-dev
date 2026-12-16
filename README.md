@@ -76,14 +76,14 @@ npm run dev
   ```bash
   docker compose -f observability/docker-compose.yml up -d
   ```
-  - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens pre-provisioned **Fintech Platform — Services, JVM & Pools** and **Fintech Domain Metrics** dashboards).
+  - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens 3 portable dashboards: **JVM Internals**, **Business Data & HTTP API**, and **Process, OS & Pool Infrastructure**).
   - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081/actuator/prometheus` and `localhost:8082/actuator/prometheus` every `5s`).
 - **Live Render deployments (Grafana Cloud + Grafana Faro):**
   - Add these 3 optional secrets in GitHub **Settings -> Secrets and variables -> Actions** and run `Monorepo Pipeline` (`deploy=true`):
     - `GRAFANA_OTLP_ENDPOINT` — Grafana Cloud OTLP gateway URL (e.g. `https://otlp-gateway-prod-ap-south-1.grafana.net/otlp`)
     - `GRAFANA_OTLP_AUTH_HEADER` — `Basic <base64(instanceId:accessPolicyToken)>`
     - `VITE_FARO_COLLECTOR_URL` — Grafana Cloud Frontend Observability (Faro) collector URL (`https://faro-collector-prod-....grafana.net/collect/...`)
-  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces.
+  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces (the 3 dashboard JSONs in [`observability/grafana/dashboards/`](./observability/grafana/dashboards) use a portable `$datasource` variable so they also work via **Dashboards -> New -> Import** in Grafana Cloud).
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 
