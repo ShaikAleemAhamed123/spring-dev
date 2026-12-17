@@ -1,0 +1,234 @@
+name: Performance Tests (k6)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: 'Target environment (local runner or deployed Render perf)'
+        type: string
+        default: 'local'
+      service:
+        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        type: string
+        default: 'all'
+      profile:
+        description: 'Load profile (smoke, load, stress)'
+        type: string
+        default: 'smoke'
+      base-url:
+        description: 'Optional URL override when testing a single service'
+        type: string
+        default: ''
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        type: choice
+        options:
+          - local
+          - perf
+        default: 'local'
+        required: true
+      service:
+        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        type: string
+        default: 'all'
+        required: true
+      profile:
+        description: 'Load profile'
+        type: choice
+        options:
+          - smoke
+          - load
+          - stress
+        default: 'smoke'
+        required: true
+      base-url:
+        description: 'Optional URL override when testing a single service'
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    name: Discover Perf Targets
+    runs-on: ubuntu-latest
+    outputs:
+      services: ${{ steps.scan.outputs.services }}
+      has_maven: ${{ steps.scan.outputs.has_maven }}
+      maven_modules: ${{ steps.scan.outputs.maven_modules }}
+      has_ui: ${{ steps.scan.outputs.has_ui }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: scan
+        env:
+          TARGET_SERVICE: ${{ inputs.service }}
+        run: |
+          ruby -rjson -e '
+            target = ENV["TARGET_SERVICE"].to_s.strip
+            available = Dir.glob("perf-tests/services/*.js").map { |p| File.basename(p, ".js") }.sort
+            abort("No perf scripts found under perf-tests/services") if available.empty?
+
+            selected = (target.empty? || target == "all") ? available : [target]
+            missing = selected.reject { |s| available.include?(s) }
+            abort("Perf script not found for: #{missing.join(", ")}") unless missing.empty?
+
+            maven_mods = selected.select { |s| File.exist?(File.join(s, "pom.xml")) }
+            outputs = {
+              "services" => JSON.generate(selected),
+              "maven_modules" => maven_mods.join(","),
+              "has_maven" => (!maven_mods.empty?).to_s,
+              "has_ui" => selected.include?("fintech-ui").to_s
+            }
+            File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |f| outputs.each { |k, v| f.puts("#{k}=#{v}") } }
+            puts JSON.pretty_generate(outputs)
+          '
+
+  perf-local:
+    name: Perf Local (${{ inputs.profile }})
+    needs: discover
+    if: inputs.environment == 'local'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        if: needs.discover.outputs.has_maven == 'true'
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Set up Node 22
+        if: needs.discover.outputs.has_ui == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: fintech-ui/package-lock.json
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Check UI bundle performance budget
+        if: needs.discover.outputs.has_ui == 'true'
+        working-directory: fintech-ui
+        run: |
+          npm ci
+          npm run perf:budget
+
+      - name: Package backend services
+        if: needs.discover.outputs.has_maven == 'true'
+        env:
+          MAVEN_MODULES: ${{ needs.discover.outputs.maven_modules }}
+        run: mvn -B -pl "$MAVEN_MODULES" -am package -DskipTests
+
+      - name: Start local targets and run k6 suites
+        env:
+          SERVICES_JSON: ${{ needs.discover.outputs.services }}
+          PROFILE: ${{ inputs.profile }}
+          BASE_URL_OVERRIDE: ${{ inputs.base-url }}
+        run: |
+          PIDS=()
+          cleanup() {
+            for pid in "${PIDS[@]:-}"; do
+              kill "$pid" 2>/dev/null || true
+            done
+          }
+          trap cleanup EXIT
+
+          SERVICES="$(ruby -rjson -e 'puts JSON.parse(ENV["SERVICES_JSON"]).join(" ")')"
+          for svc in $SERVICES; do
+            if [ -f "${svc}/pom.xml" ]; then
+              JAR="$(find "${svc}/target" -maxdepth 1 -name '*.jar' ! -name '*.original' | head -n1)"
+              test -n "$JAR"
+              SPRING_PROFILES_ACTIVE=local,test-auth java -jar "$JAR" >"/tmp/${svc}.log" 2>&1 &
+              PIDS+=("$!")
+            elif [ "$svc" = "fintech-ui" ]; then
+              (cd fintech-ui && npx vite preview --host 127.0.0.1 --port 5173 --strictPort) >"/tmp/fintech-ui.log" 2>&1 &
+              PIDS+=("$!")
+            fi
+          done
+
+          for svc in $SERVICES; do
+            EXTRA=()
+            if [ -n "$BASE_URL_OVERRIDE" ]; then
+              EXTRA+=(-e "BASE_URL=${BASE_URL_OVERRIDE}")
+            fi
+            k6 run -e PERF_ENV=local -e "PERF_PROFILE=${PROFILE}" "${EXTRA[@]}" "perf-tests/services/${svc}.js"
+          done
+
+  perf-remote:
+    name: Perf Render (${{ inputs.profile }})
+    needs: discover
+    if: inputs.environment == 'perf'
+    runs-on: ubuntu-latest
+    environment: perf
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 22
+        if: needs.discover.outputs.has_ui == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: fintech-ui/package-lock.json
+
+      - name: Check UI bundle performance budget
+        if: needs.discover.outputs.has_ui == 'true'
+        working-directory: fintech-ui
+        run: |
+          npm ci
+          npm run perf:budget
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Resolve Render perf service URLs and run k6 suites
+        env:
+          SERVICES_JSON: ${{ needs.discover.outputs.services }}
+          PROFILE: ${{ inputs.profile }}
+          BASE_URL_OVERRIDE: ${{ inputs.base-url }}
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          PERF_BEARER_TOKEN: ${{ secrets.PERF_BEARER_TOKEN }}
+        run: |
+          ruby -ryaml -rjson -rnet/http -ruri -e '
+            services = JSON.parse(ENV.fetch("SERVICES_JSON"))
+            profile = ENV.fetch("PROFILE")
+            override = ENV["BASE_URL_OVERRIDE"].to_s.strip
+            api_key = ENV["RENDER_API_KEY"].to_s.strip
+            token = ENV["PERF_BEARER_TOKEN"].to_s.strip
+
+            blueprint = File.exist?("render-perf.yaml") ? (YAML.load_file("render-perf.yaml") || {}) : {}
+            bp_services = Array(blueprint["services"])
+
+            services.each do |svc|
+              base_url = override
+              if base_url.empty? && !api_key.empty?
+                cfg = bp_services.find { |s| s.dig("image", "url").to_s.split(":").first.end_with?("/#{svc.downcase}") }
+                if cfg
+                  uri = URI("https://api.render.com/v1/services?name=#{URI.encode_www_form_component(cfg["name"])}&limit=20")
+                  req = Net::HTTP::Get.new(uri)
+                  req["Authorization"] = "Bearer #{api_key}"
+                  req["Accept"] = "application/json"
+                  res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(req) }
+                  if res.is_a?(Net::HTTPSuccess)
+                    match = JSON.parse(res.body).find { |item| item.dig("service", "name") == cfg["name"] }
+                    base_url = match&.dig("service", "serviceDetails", "url").to_s
+                  end
+                end
+              end
+
+              cmd = ["k6", "run", "-e", "PERF_ENV=perf", "-e", "PERF_PROFILE=#{profile}"]
+              cmd += ["-e", "BASE_URL=#{base_url}"] unless base_url.empty?
+              cmd += ["-e", "PERF_BEARER_TOKEN=#{token}"] unless token.empty?
+              cmd << "perf-tests/services/#{svc}.js"
+              puts "Running: #{cmd.reject { |a| a.start_with?("PERF_BEARER_TOKEN=") }.join(" ")}"
+              abort("k6 failed for #{svc}") unless system(*cmd)
+            end
+          '
