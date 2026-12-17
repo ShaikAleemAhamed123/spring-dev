@@ -4,7 +4,7 @@
   "tags": ["fintech", "business", "wallet", "expenses"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "templating": {
@@ -64,11 +64,14 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(fintech_wallet_transfer_amount_sum{application=~\"$application\",environment=~\"$environment\"})",
+          "expr": "sum(increase(fintech_wallet_transfer_amount_sum{application=~\"$application\",environment=~\"$environment\"}[$__range]))",
+          "instant": true,
+          "range": false,
           "legendFormat": "Transferred",
           "refId": "A"
         }
       ],
+      "options": { "graphMode": "none" },
       "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 } }
     },
     {
@@ -80,11 +83,14 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(fintech_expense_recorded_amount_sum{application=~\"$application\",environment=~\"$environment\"})",
+          "expr": "sum(increase(fintech_expense_recorded_amount_sum{application=~\"$application\",environment=~\"$environment\"}[$__range]))",
+          "instant": true,
+          "range": false,
           "legendFormat": "Expenses",
           "refId": "A"
         }
       ],
+      "options": { "graphMode": "none" },
       "fieldConfig": { "defaults": { "unit": "currencyUSD", "decimals": 2 } }
     },
     {
@@ -112,11 +118,14 @@
       "targets": [
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
-          "expr": "sum(fintech_wallet_notifications_total{application=~\"$application\",environment=~\"$environment\"})",
+          "expr": "round(sum(increase(fintech_wallet_notifications_total{application=~\"$application\",environment=~\"$environment\"}[$__range])))",
+          "instant": true,
+          "range": false,
           "legendFormat": "Async Receipts",
           "refId": "A"
         }
       ],
+      "options": { "graphMode": "none" },
       "fieldConfig": { "defaults": { "unit": "short", "decimals": 0 } }
     },
     {

@@ -4,7 +4,7 @@
   "tags": ["platform", "jvm", "micrometer", "spring-boot", "logs"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "templating": {
@@ -185,7 +185,7 @@
     {
       "id": 7,
       "type": "timeseries",
-      "title": "GC Pause Rate by Cause",
+      "title": "GC Pause Time Share by Cause",
       "datasource": { "type": "prometheus", "uid": "${datasource}" },
       "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
       "targets": [
@@ -196,7 +196,7 @@
           "refId": "A"
         }
       ],
-      "fieldConfig": { "defaults": { "unit": "s" } }
+      "fieldConfig": { "defaults": { "unit": "percentunit" } }
     },
     {
       "id": 8,
