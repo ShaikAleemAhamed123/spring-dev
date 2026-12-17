@@ -23,6 +23,7 @@ services:
     ports:
       - "3000:3000"
     environment:
+      PROMETHEUS_URL: "http://prometheus:9090"
       GF_AUTH_ANONYMOUS_ENABLED: "true"
       GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
       GF_AUTH_DISABLE_LOGIN_FORM: "true"
