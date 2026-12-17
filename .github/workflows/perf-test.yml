@@ -154,13 +154,21 @@ jobs:
             fi
           done
 
+          overall_status=0
           for svc in $SERVICES; do
-            EXTRA=()
-            if [ -n "$BASE_URL_OVERRIDE" ]; then
-              EXTRA+=(-e "BASE_URL=${BASE_URL_OVERRIDE}")
+            if ! BASE_URL="${BASE_URL_OVERRIDE}" ./perf-tests/run.sh "$svc" "$PROFILE" local; then
+              overall_status=1
             fi
-            k6 run -e PERF_ENV=local -e "PERF_PROFILE=${PROFILE}" "${EXTRA[@]}" "perf-tests/services/${svc}.js"
           done
+          exit "$overall_status"
+
+      - name: Upload k6 HTML & JSON reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-perf-reports-local-${{ inputs.profile }}
+          path: perf-tests/reports/
+          if-no-files-found: ignore
 
   perf-remote:
     name: Perf Render (${{ inputs.profile }})
@@ -207,6 +215,7 @@ jobs:
             blueprint = File.exist?("render-perf.yaml") ? (YAML.load_file("render-perf.yaml") || {}) : {}
             bp_services = Array(blueprint["services"])
 
+            failed_services = []
             services.each do |svc|
               base_url = override
               if base_url.empty? && !api_key.empty?
@@ -224,11 +233,19 @@ jobs:
                 end
               end
 
-              cmd = ["k6", "run", "-e", "PERF_ENV=perf", "-e", "PERF_PROFILE=#{profile}"]
-              cmd += ["-e", "BASE_URL=#{base_url}"] unless base_url.empty?
-              cmd += ["-e", "PERF_BEARER_TOKEN=#{token}"] unless token.empty?
-              cmd << "perf-tests/services/#{svc}.js"
-              puts "Running: #{cmd.reject { |a| a.start_with?("PERF_BEARER_TOKEN=") }.join(" ")}"
-              abort("k6 failed for #{svc}") unless system(*cmd)
+              cmd = [{"PERF_BEARER_TOKEN" => token}, "./perf-tests/run.sh", svc, profile, "perf"]
+              cmd[0]["BASE_URL"] = base_url unless base_url.empty?
+              cmd[0].delete("PERF_BEARER_TOKEN") if token.empty?
+              puts "Running: ./perf-tests/run.sh #{svc} #{profile} perf#{base_url.empty? ? "" : " (BASE_URL=#{base_url})"}"
+              failed_services << svc unless system(*cmd)
             end
+            abort("k6 failed for: #{failed_services.join(", ")}") unless failed_services.empty?
           '
+
+      - name: Upload k6 HTML & JSON reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-perf-reports-perf-${{ inputs.profile }}
+          path: perf-tests/reports/
+          if-no-files-found: ignore

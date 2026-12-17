@@ -38,6 +38,14 @@ Run tests with [`run.sh`](./run.sh) (uses native `k6` if installed, or `docker r
 PERF_BEARER_TOKEN=test-perf-token ./perf-tests/run.sh all smoke perf
 ```
 
+### Reports
+
+Each run automatically exports two report files under `perf-tests/reports/` (gitignored):
+- `<service>-<profile>-<env>.html` — standalone k6 HTML web dashboard with interactive latency/throughput charts, checks, and threshold results (open directly in your browser).
+- `<service>-<profile>-<env>.json` — machine-readable JSON summary (`--summary-export`).
+
+In GitHub Actions ([`.github/workflows/perf-test.yml`](../.github/workflows/perf-test.yml)), those HTML and JSON reports are uploaded as the `k6-perf-reports-<env>-<profile>` workflow artifact.
+
 ## Adding a New Microservice Perf Suite
 
 1. Register the service's `healthPath`, `local` port, and `perf` URL in `SERVICE_REGISTRY` inside `common/config.js` (or pass `-e BASE_URL=...` at runtime).
