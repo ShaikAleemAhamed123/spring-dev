@@ -80,8 +80,6 @@ npm run dev
 - **Local & perf testing (Prometheus + Grafana):**
   ```bash
   docker compose -f observability/docker-compose.yml up -d
-  # On Linux hosts whose firewall blocks Docker bridge -> host ports 8081/8082:
-  docker compose -f observability/docker-compose.linux.yml up -d
   ```
   - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens 3 shared **Platform** dashboards — [`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json) — plus domain dashboards like [`fintech-business.json`](./observability/grafana/dashboards/fintech-business.json)).
   - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081/actuator/prometheus` and `localhost:8082/actuator/prometheus` every `5s`).
