@@ -4,7 +4,7 @@
   "tags": ["platform", "apm", "http", "jpa", "security"],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 2,
+  "version": 3,
   "refresh": "10s",
   "time": { "from": "now-15m", "to": "now" },
   "templating": {
@@ -97,10 +97,13 @@
         {
           "datasource": { "type": "prometheus", "uid": "${datasource}" },
           "expr": "(sum by (application) (increase(http_server_requests_seconds_count{application=~\"$application\",environment=~\"$environment\",status=~\"4..|5..\",uri!~\"/actuator.*\"}[$__range])) or sum by (application) (increase(http_server_requests_seconds_count{application=~\"$application\",environment=~\"$environment\",uri!~\"/actuator.*\"}[$__range])) * 0) / clamp_min(sum by (application) (increase(http_server_requests_seconds_count{application=~\"$application\",environment=~\"$environment\",uri!~\"/actuator.*\"}[$__range])), 1e-6)",
+          "instant": true,
+          "range": false,
           "legendFormat": "{{application}}",
           "refId": "A"
         }
       ],
+      "options": { "graphMode": "none" },
       "fieldConfig": { "defaults": { "unit": "percentunit", "decimals": 2 } }
     },
     {
