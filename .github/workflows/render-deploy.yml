@@ -71,6 +71,9 @@ jobs:
           SYNC_SECRET_GRAFANA_OTLP_AUTH_HEADER: ${{ secrets.GRAFANA_OTLP_AUTH_HEADER }}
           SYNC_SECRET_VITE_FARO_COLLECTOR_URL: ${{ secrets.VITE_FARO_COLLECTOR_URL }}
           SYNC_SECRET_PERF_BEARER_TOKEN: ${{ secrets.PERF_BEARER_TOKEN }}
+          SYNC_SECRET_SPRING_MAIL_HOST: ${{ secrets.SPRING_MAIL_HOST }}
+          SYNC_SECRET_SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
+          SYNC_SECRET_SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
           INPUT_SERVICE: ${{ inputs.service }}
           TARGET_ENV: ${{ inputs.environment }}
           BLUEPRINT_PATH: ${{ inputs.blueprint }}

@@ -1,0 +1,7 @@
+common:
+  auth:
+    google:
+      client-id: ${GOOGLE_CLIENT_ID:}
+      require-verified-email: true
+      default-roles:
+        - BANKING_USER

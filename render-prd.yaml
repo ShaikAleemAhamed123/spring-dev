@@ -38,6 +38,27 @@ services:
         sync: false
 
   - type: web
+    name: fintech-banking-core
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/03-fintech-banking-core:prd
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: fintech-backend-prd
+      - key: GRAFANA_OTLP_ENDPOINT
+        sync: false
+      - key: GRAFANA_OTLP_AUTH_HEADER
+        sync: false
+      # Optional SMTP transport for async banking notifications; mail stays disabled when unset.
+      - key: SPRING_MAIL_HOST
+        sync: false
+      - key: SPRING_MAIL_USERNAME
+        sync: false
+      - key: SPRING_MAIL_PASSWORD
+        sync: false
+
+  - type: web
     name: fintech-console-ui
     runtime: image
     plan: free
@@ -59,6 +80,28 @@ services:
         value: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
       - key: VITE_FARO_APP_NAME
         value: fintech-console-ui
+      - key: VITE_FARO_ENV
+        value: prd
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false
+
+  - type: web
+    name: fintech-banking-ui
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:prd
+    healthCheckPath: /
+    envVars:
+      - key: VITE_BANKING_API_BASE_URL
+        fromService:
+          type: web
+          name: fintech-banking-core
+          envVarKey: RENDER_EXTERNAL_URL
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
+      - key: VITE_FARO_APP_NAME
+        value: banking-ui
       - key: VITE_FARO_ENV
         value: prd
       - key: VITE_FARO_COLLECTOR_URL

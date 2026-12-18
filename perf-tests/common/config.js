@@ -42,11 +42,25 @@ export const SERVICE_REGISTRY = {
       perf: 'https://fintech-wallet-engine-perf.onrender.com',
     },
   },
+  '03-fintech-banking-core': {
+    healthPath: '/api/health',
+    urls: {
+      local: 'http://127.0.0.1:8083',
+      perf: 'https://fintech-banking-core-perf.onrender.com',
+    },
+  },
   'fintech-ui': {
     healthPath: '/',
     urls: {
       local: 'http://127.0.0.1:5173',
       perf: 'https://fintech-console-ui-perf.onrender.com',
+    },
+  },
+  'banking-ui': {
+    healthPath: '/',
+    urls: {
+      local: 'http://127.0.0.1:5174',
+      perf: 'https://fintech-banking-ui-perf.onrender.com',
     },
   },
 };

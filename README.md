@@ -1,6 +1,6 @@
 # Fintech Financial Platform — Multi-Module Spring Boot Workspace
 
-A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common libraries with two runnable financial services illustrating **Junior (1–2 YOE)** to **Mid / SDE-2 (3 YOE Target)** engineering standards.
+A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common libraries with three runnable financial services illustrating **Junior (1–2 YOE)** to **Mid / SDE-2 (3 YOE Target)** engineering standards, plus matching React + shadcn/ui consoles.
 
 ## Module Structure
 
@@ -9,29 +9,33 @@ A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common lib
 | [`.`](./pom.xml) | `com.fintech:fintech-platform` | — | **Root Parent & Aggregator POM** (Java 21, Spring Boot 3.4.13, shared `dependencyManagement`) |
 | [`common/authentication-library`](./common/authentication-library) | `com.fintech.common:authentication-library` | — | **Shared Security Starter** (`no-auth`, `test-auth`, `auth` Google OAuth2/OIDC, `ProblemDetail` 401/403) |
 | [`common/observability-library`](./common/observability-library) | `com.fintech.common:observability-library` | — | **Shared Observability Starter** (Actuator, Prometheus, OTLP metrics/traces/logs, `MetricsRecorder`) |
+| [`common/mail-library`](./common/mail-library) | `com.fintech.common:mail-library` | — | **Shared Mail Starter** (auto-configured SMTP `MailService`, `common.mail.*` defaults, `MailMessage` with HTML/attachments/headers, custom `MailService` override) |
 | [`01-junior-expense-tracker`](./01-junior-expense-tracker) | `com.fintech.benchmark:junior-expense-tracker` | `8081` | **Junior (1–2 YOE)** CRUD baseline (`@RestController`, basic JPA/Hibernate, `application.yaml`, Prometheus metrics) |
 | [`02-mid-sde2-fintech-wallet`](./02-mid-sde2-fintech-wallet) | `com.fintech.benchmark:mid-sde2-fintech-wallet` | `8082` | **Mid / SDE-2 (3 YOE)** Concurrent Wallet & Transfer Engine (`REQUIRES_NEW`, `@Version` vs `PESSIMISTIC_WRITE`, `JOIN FETCH` / `@EntityGraph`, `EXPLAIN`, HikariCP + Tomcat sizing, `@RestControllerAdvice`, `@Async`) |
-| [`fintech-ui`](./fintech-ui) | React + shadcn/ui | `5173` | **Frontend Console** connecting to both services (`no-auth` / Bearer `test-auth` & `auth`) |
+| [`03-fintech-banking-core`](./03-fintech-banking-core) | `com.fintech.banking:fintech-banking-core` | `8083` | **Retail Banking Core** (Google signup/signin with idempotent provisioning, accounts/balances/ledger, idempotent deposits/withdrawals/transfers, ascending-ID locks, `REQUIRES_NEW` audits, shared mail notifications, `ProblemDetail`, metrics) |
+| [`fintech-ui`](./fintech-ui) | React + shadcn/ui | `5173` | **Frontend Console** connecting to 01 and 02 (`no-auth` / Bearer `test-auth` & `auth`) |
+| [`banking-ui`](./banking-ui) | React + shadcn/ui | `5174` | **Banking Console** connecting to 03 (Google sign-in / Bearer fallback, accounts, deposits/withdrawals, transfers, ledger, diagnostics) |
 
 ## Quick Start
 
-Both services use an embedded H2 database (in-memory, zero external setup required) and include integration tests proving every behavior.
+Three services use an embedded H2 database (in-memory, zero external setup required) and include integration tests proving every behavior.
 
 ```bash
-# Build and test all Java modules in topological order (common library -> both services)
+# Build and test all Java modules in topological order (common libraries -> all services)
 cd ~/dev
 mvn test
 
 # Package & install all modules into ~/.m2 (required once before running a single submodule directly)
 mvn install
 
-# Run either service from the root workspace (explicit auth profile required; combine with local/dev/perf/uat/prd)
+# Run services from the root workspace (explicit auth profile required; combine with local/dev/perf/uat/prd)
 mvn -pl 01-junior-expense-tracker spring-boot:run -Dspring-boot.run.profiles=local,no-auth
 mvn -pl 02-mid-sde2-fintech-wallet spring-boot:run -Dspring-boot.run.profiles=local,no-auth
+mvn -pl 03-fintech-banking-core spring-boot:run -Dspring-boot.run.profiles=local,no-auth
 
-# Run the React + shadcn/ui frontend (expects backends on 8081 / 8082)
-cd ~/dev/fintech-ui
-npm run dev
+# Run the React + shadcn/ui frontends (expect backends on 8081/8082 and 8083)
+cd ~/dev/fintech-ui && npm run dev
+cd ~/dev/banking-ui && npm run dev
 ```
 
 ## CI/CD & Render Deployment (GHCR)
@@ -45,8 +49,8 @@ npm run dev
 - **Manual Release Pipeline (`workflow_dispatch` only)** ([`main.yml`](./.github/workflows/main.yml)): Direct pushes to `main` are blocked; trigger manually from GitHub Actions (`Run workflow`) choosing target `environment` (`dev`, `perf`, `uat`, `prd`), `service` (`all` or folder name), `push-images` (build/push GHCR images), `deploy` (trigger Render deploy), and optional `image-tag` (promote an existing SHA without rebuilding).
 - **Per-Environment Render Blueprints (`render-dev.yaml`, `render-perf.yaml`, `render-uat.yaml`, `render-prd.yaml`)**:
   - Auth profiles (`no-auth`, `test-auth`, `auth`) and environment profiles (`local`, `dev`, `perf`, `uat`, `prd`) are strictly separate and combined in `SPRING_PROFILES_ACTIVE` (`dev,auth`, `perf,test-auth`, `uat,auth`, `prd,auth`) — that single setting controls both Spring Security and the `"environment"` metric tag (no `OBSERVABILITY_ENV` needed; `perf` intentionally uses `test-auth` so concurrent requests generate distinct `perf-<id>@fintech.local` users).
-  - All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_ENV`, `fromService` URLs) live in each environment blueprint; `sync: false` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, optional `PERF_BEARER_TOKEN`) can be configured at repo or GitHub Environment level and are synced during CD.
-- **One-time setup**: Add `RENDER_API_KEY` and any `sync: false` secrets in GitHub **Settings -> Secrets and variables -> Actions** (or per GitHub **Environment**), ensure GHCR packages are **Public**, and connect each `render-<env>.yaml` on Render via **New -> Blueprint** using custom **Blueprint Path** (or update your existing Blueprint's path to [`render-prd.yaml`](./render-prd.yaml)). For Google Sign-In in `dev`/`uat`/`prd`, register each UI `.onrender.com` URL under **Authorized JavaScript origins** in Google Cloud Console.
+  - All public env vars (`SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`, `CORS_ALLOWED_ORIGINS`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_ENV`, `fromService` URLs) live in each environment blueprint; `sync: false` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, optional `PERF_BEARER_TOKEN`, and optional banking SMTP `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`) can be configured at repo or GitHub Environment level and are synced during CD.
+- **One-time setup**: Add `RENDER_API_KEY` and any `sync: false` secrets in GitHub **Settings -> Secrets and variables -> Actions** (or per GitHub **Environment**), ensure GHCR packages are **Public**, and connect each `render-<env>.yaml` on Render via **New -> Blueprint** using custom **Blueprint Path** (or update your existing Blueprint's path to [`render-prd.yaml`](./render-prd.yaml)). For Google Sign-In in `dev`/`uat`/`prd`, register each UI (`fintech-ui` and `banking-ui`) `.onrender.com` URL under **Authorized JavaScript origins** in Google Cloud Console.
 
 ## Adding a New Spring Boot Microservice
 
@@ -62,8 +66,8 @@ npm run dev
    - Add domain tests plus profile integration tests (`no-auth`, `test-auth`, `auth`) — PRs run `mvn -B -pl <service> -am clean test`.
    - Optionally add `no-auth` and `test-auth` launch entries to [`.vscode/launch.json`](./.vscode/launch.json).
 4. **Dockerfile & Maven reactor sync**
-   - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)), copying `common/authentication-library` and `common/observability-library`.
-   - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`).
+   - Add `<service>/Dockerfile` using the repo root (`.`) context and `mvn -B -pl <service> -am package -DskipTests` (following [`02-mid-sde2-fintech-wallet/Dockerfile`](./02-mid-sde2-fintech-wallet/Dockerfile)), copying `common/authentication-library`, `common/observability-library`, and `common/mail-library` as needed.
+   - **Important:** Because root `pom.xml` validates every `<module>` directory during `-pl ... -am`, add `COPY <new-service>/pom.xml <new-service>/pom.xml` to existing backend Dockerfiles as well (`01-...`, `02-...`, `03-...`).
 5. **Render Blueprints & secrets (`render-<env>.yaml`)**
    - Add a `runtime: image` web service entry to [`render-dev.yaml`](./render-dev.yaml), [`render-perf.yaml`](./render-perf.yaml), [`render-uat.yaml`](./render-uat.yaml), and [`render-prd.yaml`](./render-prd.yaml) pointing to `ghcr.io/shaikaleemahamed123/spring-dev/<folder-name>:<env>`, matching `healthCheckPath`, linking `- fromGroup: fintech-backend-<env>`, and declaring `GRAFANA_OTLP_ENDPOINT` / `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`) under `envVars:`.
    - For any new secret env vars, declare `- key: <SECRET_NAME>` with `sync: false` under that service's `envVars:` in each blueprint, store the value in GitHub **Settings -> Secrets and variables -> Actions** (repo or environment), and map `SYNC_SECRET_<SECRET_NAME>: ${{ secrets.<SECRET_NAME> }}` in [`render-deploy.yml`](./.github/workflows/render-deploy.yml).
@@ -83,13 +87,14 @@ npm run dev
   docker compose -f observability/docker-compose.yml up -d
   ```
   - **Grafana:** `http://localhost:3000` (anonymous Admin enabled; opens 3 shared **Platform** dashboards — [`platform-jvm.json`](./observability/grafana/dashboards/platform-jvm.json), [`platform-apm.json`](./observability/grafana/dashboards/platform-apm.json), and [`platform-infrastructure.json`](./observability/grafana/dashboards/platform-infrastructure.json) — plus domain dashboards like [`fintech-business.json`](./observability/grafana/dashboards/fintech-business.json)).
-  - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081/actuator/prometheus` and `localhost:8082/actuator/prometheus` every `5s`).
+  - **Prometheus:** `http://localhost:9090` (scrapes `localhost:8081`, `localhost:8082`, and `localhost:8083` `/actuator/prometheus` every `5s`).
 - **Live Render deployments (Grafana Cloud + Grafana Faro):**
   - Add these 3 optional secrets in GitHub **Settings -> Secrets and variables -> Actions** and run `Monorepo Pipeline` (`deploy=true`):
     - `GRAFANA_OTLP_ENDPOINT` — Grafana Cloud OTLP gateway URL (e.g. `https://otlp-gateway-prod-ap-south-1.grafana.net/otlp`)
     - `GRAFANA_OTLP_AUTH_HEADER` — `Basic <base64(instanceId:accessPolicyToken)>`
     - `VITE_FARO_COLLECTOR_URL` — Grafana Cloud Frontend Observability (Faro) collector URL (`https://faro-collector-prod-....grafana.net/collect/...`)
-  - When configured, both Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and `fintech-ui` ships Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces (all 4 dashboard JSONs in [`observability/grafana/dashboards/`](./observability/grafana/dashboards) use a portable `$datasource` variable so they also work via **Dashboards -> New -> Import** in Grafana Cloud).
+  - Optionally add `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` to enable async banking notification emails; when omitted, `03-fintech-banking-core` runs without a `MailService` bean and reports `notificationQueued: false`.
+  - When configured, all three Spring Boot services push metrics, traces, and structured logs outbound over OTLP, and both `fintech-ui` and `banking-ui` ship Web Vitals, errors, API latencies, and `traceparent` headers linked directly to backend traces (all 4 dashboard JSONs in [`observability/grafana/dashboards/`](./observability/grafana/dashboards) use a portable `$datasource` variable so they also work via **Dashboards -> New -> Import** in Grafana Cloud).
 
 ## SDE-2 "Definition of Done" Mapping (Project 2)
 

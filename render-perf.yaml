@@ -38,6 +38,20 @@ services:
         sync: false
 
   - type: web
+    name: fintech-banking-core-perf
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/03-fintech-banking-core:perf
+    healthCheckPath: /api/health
+    envVars:
+      - fromGroup: fintech-backend-perf
+      - key: GRAFANA_OTLP_ENDPOINT
+        sync: false
+      - key: GRAFANA_OTLP_AUTH_HEADER
+        sync: false
+
+  - type: web
     name: fintech-console-ui-perf
     runtime: image
     plan: free
@@ -58,6 +72,27 @@ services:
       # No Google OAuth client ID in perf: UI exposes Bearer token input matching test-auth.
       - key: VITE_FARO_APP_NAME
         value: fintech-console-ui
+      - key: VITE_FARO_ENV
+        value: perf
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false
+
+  - type: web
+    name: fintech-banking-ui-perf
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:perf
+    healthCheckPath: /
+    envVars:
+      - key: VITE_BANKING_API_BASE_URL
+        fromService:
+          type: web
+          name: fintech-banking-core-perf
+          envVarKey: RENDER_EXTERNAL_URL
+      # No Google OAuth client ID in perf: UI exposes Bearer token input matching test-auth.
+      - key: VITE_FARO_APP_NAME
+        value: banking-ui
       - key: VITE_FARO_ENV
         value: perf
       - key: VITE_FARO_COLLECTOR_URL

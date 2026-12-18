@@ -1,0 +1,8 @@
+common:
+  auth:
+    test:
+      bearer-token: ${PERF_BEARER_TOKEN:test-perf-token}
+      # Keep one stable test principal so session/account/transfer flows work across requests.
+      default-principal: ${PERF_PRINCIPAL:perf-banker@fintech.local}
+      default-roles:
+        - BANKING_USER

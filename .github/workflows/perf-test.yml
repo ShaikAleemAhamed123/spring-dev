@@ -8,7 +8,7 @@ on:
         type: string
         default: 'local'
       service:
-        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
         type: string
         default: 'all'
       profile:
@@ -30,7 +30,7 @@ on:
         default: 'local'
         required: true
       service:
-        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
         type: string
         default: 'all'
         required: true
@@ -60,6 +60,7 @@ jobs:
       has_maven: ${{ steps.scan.outputs.has_maven }}
       maven_modules: ${{ steps.scan.outputs.maven_modules }}
       has_ui: ${{ steps.scan.outputs.has_ui }}
+      ui_services: ${{ steps.scan.outputs.ui_services }}
     steps:
       - uses: actions/checkout@v4
 
@@ -77,11 +78,13 @@ jobs:
             abort("Perf script not found for: #{missing.join(", ")}") unless missing.empty?
 
             maven_mods = selected.select { |s| File.exist?(File.join(s, "pom.xml")) }
+            ui_mods = selected.select { |s| File.exist?(File.join(s, "package.json")) }
             outputs = {
               "services" => JSON.generate(selected),
               "maven_modules" => maven_mods.join(","),
               "has_maven" => (!maven_mods.empty?).to_s,
-              "has_ui" => selected.include?("fintech-ui").to_s
+              "has_ui" => (!ui_mods.empty?).to_s,
+              "ui_services" => JSON.generate(ui_mods)
             }
             File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |f| outputs.each { |k, v| f.puts("#{k}=#{v}") } }
             puts JSON.pretty_generate(outputs)
@@ -109,17 +112,22 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: fintech-ui/package-lock.json
+          cache-dependency-path: |
+            fintech-ui/package-lock.json
+            banking-ui/package-lock.json
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
 
       - name: Check UI bundle performance budget
         if: needs.discover.outputs.has_ui == 'true'
-        working-directory: fintech-ui
+        env:
+          UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
         run: |
-          npm ci
-          npm run perf:budget
+          for svc in $(ruby -rjson -e 'puts JSON.parse(ENV["UI_SERVICES"]).join(" ")'); do
+            echo "=== UI bundle budget: ${svc} ==="
+            (cd "$svc" && npm ci && npm run perf:budget)
+          done
 
       - name: Package backend services
         if: needs.discover.outputs.has_maven == 'true'
@@ -148,8 +156,13 @@ jobs:
               test -n "$JAR"
               SPRING_PROFILES_ACTIVE=local,test-auth java -jar "$JAR" >"/tmp/${svc}.log" 2>&1 &
               PIDS+=("$!")
-            elif [ "$svc" = "fintech-ui" ]; then
-              (cd fintech-ui && npx vite preview --host 127.0.0.1 --port 5173 --strictPort) >"/tmp/fintech-ui.log" 2>&1 &
+            elif [ -f "${svc}/package.json" ]; then
+              case "$svc" in
+                fintech-ui) UI_PORT=5173 ;;
+                banking-ui) UI_PORT=5174 ;;
+                *) echo "Error: No local preview port configured for UI service ${svc}" >&2; exit 1 ;;
+              esac
+              (cd "$svc" && npx vite preview --host 127.0.0.1 --port "$UI_PORT" --strictPort) >"/tmp/${svc}.log" 2>&1 &
               PIDS+=("$!")
             fi
           done
@@ -204,14 +217,19 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: fintech-ui/package-lock.json
+          cache-dependency-path: |
+            fintech-ui/package-lock.json
+            banking-ui/package-lock.json
 
       - name: Check UI bundle performance budget
         if: needs.discover.outputs.has_ui == 'true'
-        working-directory: fintech-ui
+        env:
+          UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
         run: |
-          npm ci
-          npm run perf:budget
+          for svc in $(ruby -rjson -e 'puts JSON.parse(ENV["UI_SERVICES"]).join(" ")'); do
+            echo "=== UI bundle budget: ${svc} ==="
+            (cd "$svc" && npm ci && npm run perf:budget)
+          done
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
