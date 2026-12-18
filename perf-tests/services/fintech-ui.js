@@ -15,7 +15,9 @@ const cfg = resolveTargetConfig(SERVICE);
 export const options = buildScenarioOptions(SERVICE, standardThresholds(cfg.env, cfg.profile));
 
 export function setup() {
-  waitForHealthy(`${cfg.baseUrl}${cfg.healthPath}`);
+  waitForHealthy(`${cfg.baseUrl}${cfg.healthPath}`, {
+    timeoutSec: cfg.healthTimeoutSec,
+  });
   return { baseUrl: cfg.baseUrl, env: cfg.env };
 }
 

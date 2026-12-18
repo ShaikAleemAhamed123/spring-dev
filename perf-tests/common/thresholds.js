@@ -11,16 +11,17 @@ const REMOTE_FREE_LIMITS_MS = {
 };
 
 /**
- * Builds standardized SLO thresholds calibrated for local runs vs Render free-tier instances.
+ * Builds standardized SLO thresholds scoped to `{scenario:default}` so `setup()`/`teardown()`
+ * warmup jitter never falsifies load/stress SLO results.
  */
 export function standardThresholds(env, profile, extra = {}) {
   const table = env === 'perf' ? REMOTE_FREE_LIMITS_MS : LOCAL_LIMITS_MS;
   const budget = table[profile] || table.smoke;
 
   return {
-    http_req_failed: ['rate<0.01'],
-    http_req_duration: [`p(95)<${budget.p95}`, `p(99)<${budget.p99}`],
-    checks: ['rate>0.99'],
+    'http_req_failed{scenario:default}': ['rate<0.01'],
+    'http_req_duration{scenario:default}': [`p(95)<${budget.p95}`, `p(99)<${budget.p99}`],
+    'checks{scenario:default}': ['rate>0.99'],
     ...extra,
   };
 }

@@ -23,7 +23,10 @@ export const options = buildScenarioOptions(
 
 export function setup() {
   const headers = authHeaders(cfg.token);
-  waitForHealthy(`${cfg.baseUrl}${cfg.healthPath}`, { headers });
+  waitForHealthy(`${cfg.baseUrl}${cfg.healthPath}`, {
+    headers,
+    timeoutSec: cfg.healthTimeoutSec,
+  });
 
   const { res, json } = requestJson('GET', `${cfg.baseUrl}/api/wallets`, null, {
     headers,
