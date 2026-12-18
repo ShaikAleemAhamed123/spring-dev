@@ -22,5 +22,9 @@ hs_err_pid*
 *.iml
 .idea/
 
+# Python
+__pycache__/
+*.py[cod]
+
 # Perf test reports
 perf-tests/reports/

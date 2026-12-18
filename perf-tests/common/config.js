@@ -51,6 +51,29 @@ export const SERVICE_REGISTRY = {
   },
 };
 
+function capForRemoteFreeTier(profileConfig) {
+  const capped = { ...profileConfig };
+  if (capped.rate != null) {
+    capped.rate = Math.min(capped.rate, 8);
+  }
+  if (capped.startRate != null) {
+    capped.startRate = Math.min(capped.startRate, 5);
+  }
+  if (Array.isArray(capped.stages)) {
+    capped.stages = capped.stages.map((stage) => ({
+      ...stage,
+      target: Math.min(stage.target, 12),
+    }));
+  }
+  if (capped.preAllocatedVUs != null) {
+    capped.preAllocatedVUs = Math.min(capped.preAllocatedVUs, 10);
+  }
+  if (capped.maxVUs != null) {
+    capped.maxVUs = Math.min(capped.maxVUs, 15);
+  }
+  return capped;
+}
+
 /**
  * Resolves target base URL, auth token, and load profile from k6 `-e` flags.
  */
@@ -75,6 +98,7 @@ export function resolveTargetConfig(serviceKey) {
     serviceKey,
     baseUrl: rawBaseUrl,
     healthPath: serviceMeta?.healthPath || '/actuator/health',
+    healthTimeoutSec: env === 'perf' ? 180 : 45,
     token: (__ENV.PERF_BEARER_TOKEN || 'test-perf-token').trim(),
     profileConfig: PROFILES[profile],
   };
@@ -85,18 +109,13 @@ export function resolveTargetConfig(serviceKey) {
  */
 export function buildScenarioOptions(serviceKey, thresholds) {
   const cfg = resolveTargetConfig(serviceKey);
-  const scenario = { ...cfg.profileConfig };
-  if (cfg.env === 'perf' && scenario.rate) {
-    // Keep external Render free-tier load modest to avoid proxy/workspace throttling.
-    scenario.rate = Math.min(scenario.rate, 8);
-    scenario.maxVUs = Math.min(scenario.maxVUs || 15, 15);
-  }
+  const scenario = cfg.env === 'perf' ? capForRemoteFreeTier(cfg.profileConfig) : { ...cfg.profileConfig };
 
   return {
     scenarios: {
       default: scenario,
     },
-    setupTimeout: cfg.env === 'perf' ? '150s' : '60s',
+    setupTimeout: cfg.env === 'perf' ? '210s' : '60s',
     tags: {
       service: serviceKey,
       environment: cfg.env,
