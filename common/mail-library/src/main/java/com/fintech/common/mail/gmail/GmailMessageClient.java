@@ -1,11 +1,8 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import java.util.Optional;
 
-/**
- * Sends an encoded message through the Gmail API, handling OAuth bearer
- * injection and retry on an expired access token.
- */
+@FunctionalInterface
 interface GmailMessageClient {
 
     /**

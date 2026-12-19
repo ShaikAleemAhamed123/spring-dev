@@ -1,5 +1,6 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
+import com.fintech.common.mail.MailDeliveryException;
 import com.fintech.common.mail.config.GmailProperties;
 import com.fintech.common.mail.config.MailProperties;
 import com.fintech.common.mail.model.MailAttachment;
@@ -26,10 +27,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Properties;
 
-/**
- * Builds Gmail-compatible MIME messages and encodes them as base64url JSON
- * payloads for the Gmail API {@code raw} field.
- */
 final class GmailMimeMessageEncoder implements GmailMessageEncoder {
 
     private final MailProperties properties;

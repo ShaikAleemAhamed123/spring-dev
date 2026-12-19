@@ -3,6 +3,7 @@ package com.fintech.common.mail;
 import com.fintech.common.mail.config.CommonMailAutoConfiguration;
 import com.fintech.common.mail.config.GmailProperties;
 import com.fintech.common.mail.config.MailProperties;
+import com.fintech.common.mail.gmail.GmailApiMailService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;

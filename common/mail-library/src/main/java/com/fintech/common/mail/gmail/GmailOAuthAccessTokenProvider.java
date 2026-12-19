@@ -1,8 +1,9 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fintech.common.mail.MailDeliveryException;
 import com.fintech.common.mail.config.GmailProperties;
 import org.springframework.http.MediaType;
 import org.springframework.util.LinkedMultiValueMap;
@@ -16,10 +17,6 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Objects;
 
-/**
- * Exchanges a stored OAuth refresh token for Gmail API access tokens and caches
- * them until shortly before expiry.
- */
 final class GmailOAuthAccessTokenProvider implements GmailAccessTokenProvider {
 
     private final RestClient restClient;

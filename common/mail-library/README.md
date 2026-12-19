@@ -11,6 +11,13 @@ Reusable Spring Boot 3 mail starter that auto-configures a synchronous `GmailApi
 - **Gmail API over HTTPS:** requires `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and the sender Gmail address (`SPRING_MAIL_USERNAME` in this repo, bound to `common.mail.gmail.sender`).
 - **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers. When both text and HTML are supplied, the MIME body is `multipart/alternative`; attachments use `multipart/mixed` with base64-encoded parts.
 - **Internal design (SOLID):** `GmailApiMailService` is a small orchestrator depending on package-private single-purpose collaborators via narrow interfaces: `GmailMimeMessageEncoder` (MIME encoding), `GmailOAuthAccessTokenProvider` (OAuth token exchange/caching), and `GmailApiClient` (Gmail HTTPS transport/401 retry/error mapping). Public API remains minimal (`MailService`, models, properties, auto-config).
+
+## Package and naming conventions
+
+- **Public API:** `com.fintech.common.mail` exposes `MailService` and `MailDeliveryException`; message models live in `com.fintech.common.mail.model`, configuration in `com.fintech.common.mail.config`.
+- **Feature package:** Gmail implementation lives in `com.fintech.common.mail.gmail`. `GmailApiMailService` is the public entry point; internal collaborators and interfaces are package-private.
+- **Interface naming:** interfaces describe capabilities/roles (`MailService`, `GmailMessageEncoder`, `GmailAccessTokenProvider`, `GmailMessageClient`). Single-method interfaces are annotated `@FunctionalInterface`. Concrete classes include the mechanism (`GmailMimeMessageEncoder`, `GmailOAuthAccessTokenProvider`, `GmailApiClient`).
+- **No `I` prefix / no `interfaces` folder:** this follows standard Java conventions (compare JDK `List`/`ArrayList`); interfaces and implementations share their feature package so discoverability and encapsulation stay clear.
 - **Extensibility:** depend on the `MailService` interface; define your own `MailService` bean to replace the auto-configured provider (auto-configuration backs off via `@ConditionalOnMissingBean`).
 - **Failure handling:** missing sender/OAuth credentials, token-exchange errors, non-2xx Gmail API responses (status + truncated body), MIME-build errors, and transport failures throw `MailDeliveryException` with context. Credentials are masked in `GmailProperties.toString()`.
 

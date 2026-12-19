@@ -1,7 +1,7 @@
 package com.fintech.common.mail.config;
 
-import com.fintech.common.mail.GmailApiMailService;
 import com.fintech.common.mail.MailService;
+import com.fintech.common.mail.gmail.GmailApiMailService;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
@@ -18,10 +18,6 @@ import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.util.StringUtils;
 import org.springframework.web.client.RestClient;
 
-/**
- * Auto-configuration registering a Gmail API (HTTPS) {@link MailService} when
- * OAuth credentials are present. Custom {@link MailService} beans take precedence.
- */
 @AutoConfiguration
 @ConditionalOnClass({RestClient.class, MimeMessage.class})
 @ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)

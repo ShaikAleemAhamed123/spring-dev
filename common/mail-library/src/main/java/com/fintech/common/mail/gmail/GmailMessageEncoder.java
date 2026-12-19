@@ -1,10 +1,8 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import com.fintech.common.mail.model.MailMessage;
 
-/**
- * Converts an immutable {@link MailMessage} into a Gmail API payload.
- */
+@FunctionalInterface
 interface GmailMessageEncoder {
 
     GmailMessagePayload encode(MailMessage message);
