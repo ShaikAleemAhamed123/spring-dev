@@ -1,7 +1,7 @@
 # Sample Render values file for a new service.
 # Copy this file to render/values/<env>/<service-folder>.yaml for every
 # environment (dev, perf, uat, prd), edit the values, then run:
-#   ruby render/render.rb
+#   python3 render/render.py
 #
 # Required keys: name, image, healthCheckPath
 # Optional keys: runtime (default: image), plan (default: free),

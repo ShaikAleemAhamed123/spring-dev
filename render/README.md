@@ -9,9 +9,9 @@ render/
   generated-blueprints/<env>/<service-folder>.yaml   # generated Blueprints (do not edit; register on Render)
   blueprint.template.yaml                            # single Blueprint template with {{placeholders}}
   values.template.yaml                               # annotated sample values file for new services
-  helpers.rb                                         # reusable validation/defaults/template helpers
-  render.rb                                          # deterministic generator + validator CLI
-  deploy.rb                                          # Render API operations used by render-deploy.yml
+  helpers.py                                         # reusable validation/defaults/template helpers
+  render.py                                          # deterministic generator + validator CLI
+  deploy.py                                          # Render API operations used by render-deploy.yml
 ```
 
 Supported environments: `dev`, `perf`, `uat`, `prd`. Service filenames match
@@ -49,34 +49,38 @@ secretEnvVars:                          # rendered as `sync: false`; values live
   stable because the service URL follows the name.
 - Every `secretEnvVars` key must have an explicit `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}`
   mapping in [`.github/workflows/render-deploy.yml`](../.github/workflows/render-deploy.yml).
-  `render.rb check` fails if a key is declared without a mapping.
+  `render.py check` fails if a key is declared without a mapping.
 
 ## Blueprint template and helpers
 
 - [`blueprint.template.yaml`](./blueprint.template.yaml) is the single Render
   Blueprint shape for all environments and services. Placeholders such as
   `{{name}}`, `{{image}}`, and `{{envVarsBlock}}` are filled from each values
-  file by `render.rb`; `{{envVarsBlock}}` is built from `publicEnvVars` +
+  file by `render.py`; `{{envVarsBlock}}` is built from `publicEnvVars` +
   `secretEnvVars` by the helpers.
-- [`helpers.rb`](./helpers.rb) is the Ruby equivalent of Helm's `_helpers.tpl`:
+- [`helpers.py`](./helpers.py) is the Python equivalent of Helm's `_helpers.tpl`:
   it centralizes schema validation, defaults (`runtime: image`, `plan: free`),
   env-var rendering, and template placeholder substitution. Extend helpers here
   rather than duplicating rendering logic elsewhere.
 - [`values.template.yaml`](./values.template.yaml) is an annotated starter for
   new services. Copy it to each `render/values/<env>/<service-folder>.yaml`,
-  replace the example values, and run `ruby render/render.rb`.
+  replace the example values, and run `python3 render/render.py`.
 
 ## Working with values
 
+Prerequisites: Python 3 and PyYAML (`python3 -m pip install -r requirements.txt`).
+All Render automation scripts (generator, validator, deployer, and CI discovery
+helpers) are Python.
+
 ```bash
 # Regenerate render/generated-blueprints/** after editing values
-ruby render/render.rb
+python3 render/render.py
 
 # Validate values, blueprint drift, and secret mappings (used by PR Checks + main.yml)
-ruby render/render.rb check
+python3 render/render.py check
 ```
 
-PR Checks runs `ruby render/render.rb check`; the Monorepo Pipeline also runs it
+PR Checks runs `python3 render/render.py check`; the Monorepo Pipeline also runs it
 before discovering services.
 
 ## CI/CD and manual Render operations
@@ -98,7 +102,7 @@ before discovering services.
   trigger workflows when a secret changes.
 - **Normal deployments:** `render-deploy.yml` also merges public values and
   secrets before triggering the Render deploy, so value/secret changes in Git
-  propagate with the pipeline. Its steps call `render/deploy.rb` subcommands
+  propagate with the pipeline. Its steps call `render/deploy.py` subcommands
   (`resolve-target`, `resolve-service-id`, `sync-env`, `trigger-deploy`) so the
   workflow remains orchestration-only. **Structural changes** (service
   name/plan/health check/image definition/groups) still require a Render
@@ -122,7 +126,7 @@ Add secrets in GitHub **Settings -> Secrets and variables -> Actions**, in the
 matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope:
 
 - Required for CD: `RENDER_API_KEY` (used by `render-deploy.yml` and
-  `resolve_render_perf_urls.rb`).
+  `resolve_render_perf_urls.py`).
 - Optional observability: `GRAFANA_OTLP_ENDPOINT`,
   `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`.
 - `03-fintech-banking-core` email in `dev` / `uat` / `prd`: `GMAIL_CLIENT_ID`,
@@ -145,9 +149,9 @@ Google Cloud Console.
 
 1. Edit `render/values/<env>/<service-folder>.yaml` (never edit files under
    `render/generated-blueprints/`).
-2. Run `ruby render/render.rb` and commit both the values change and regenerated
+2. Run `python3 render/render.py` and commit both the values change and regenerated
    Blueprints.
-3. Run `ruby render/render.rb check` (also enforced by PR Checks and `main.yml`)
+3. Run `python3 render/render.py check` (also enforced by PR Checks and `main.yml`)
    and merge/push so Render can read the commit from the branch linked to its
    Blueprint.
 
@@ -319,7 +323,7 @@ Why keep them separate:
 7. Add new secrets under `secretEnvVars` in
    `render/values/<env>/03-fintech-banking-core.yaml` and map them as
    `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}` in `render-deploy.yml`; run
-   `ruby render/render.rb` and commit values plus generated Blueprints.
+   `python3 render/render.py` and commit values plus generated Blueprints.
 8. Run **Render Deploy** with `deploy=false` to sync secrets, then deploy
    `03-fintech-banking-core` (`render-deploy.yml` with `deploy=true` or
    `main.yml`). GitHub Secret updates do not trigger workflows themselves.
@@ -372,7 +376,7 @@ Why keep them separate:
 The obsolete Brevo and SMTP paths (`BREVO_API_KEY`, `BREVO_SENDER_NAME`,
 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_PASSWORD`,
 `spring.mail.*`) are no longer read by the application. Existing Render env vars
-from those paths are not deleted automatically by `render/deploy.rb sync-env`
+from those paths are not deleted automatically by `render/deploy.py sync-env`
 and can be removed manually; old GitHub Secrets can also be deleted.
 
 ### Environment notes
@@ -387,10 +391,10 @@ and can be removed manually; old GitHub Secrets can also be deleted.
 
 1. Copy `render/values.template.yaml` to
    `render/values/<env>/<service-folder>.yaml` for every environment using the
-   exact folder basename in `image` (enforced by `render.rb`).
+   exact folder basename in `image` (enforced by `render.py`).
 2. Declare any secret keys under `secretEnvVars`, add their mapping in
    `render-deploy.yml`, and store values in GitHub Secrets.
-3. Run `ruby render/render.rb` and commit both values and generated Blueprints
+3. Run `python3 render/render.py` and commit both values and generated Blueprints
    under `render/generated-blueprints/`. Do not edit the template-rendered
    Blueprints by hand.
 4. Register the new `render/generated-blueprints/<env>/<service-folder>.yaml`

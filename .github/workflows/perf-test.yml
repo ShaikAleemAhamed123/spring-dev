@@ -67,7 +67,7 @@ jobs:
       - id: scan
         env:
           TARGET_SERVICE: ${{ inputs.service }}
-        run: ruby .github/scripts/discover_perf_targets.rb
+        run: python3 .github/scripts/discover_perf_targets.py
 
   perf-local:
     name: Perf Local (${{ inputs.profile }})
@@ -102,7 +102,7 @@ jobs:
         if: needs.discover.outputs.has_ui == 'true'
         env:
           UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
-        run: bash .github/scripts/check_ui_budget.sh
+        run: python3 .github/scripts/check_ui_budget.py
 
       - name: Package backend services
         if: needs.discover.outputs.has_maven == 'true'
@@ -115,7 +115,7 @@ jobs:
           SERVICES_JSON: ${{ needs.discover.outputs.services }}
           PROFILE: ${{ inputs.profile }}
           BASE_URL_OVERRIDE: ${{ inputs.base-url }}
-        run: bash .github/scripts/run_local_perf.sh
+        run: python3 .github/scripts/run_local_perf.py
 
       - name: Upload k6 HTML & JSON reports
         if: ${{ !cancelled() }}
@@ -134,6 +134,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python3 -m pip install --quiet -r requirements.txt
+
       - name: Set up Node 22
         if: needs.discover.outputs.has_ui == 'true'
         uses: actions/setup-node@v4
@@ -148,7 +156,7 @@ jobs:
         if: needs.discover.outputs.has_ui == 'true'
         env:
           UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
-        run: bash .github/scripts/check_ui_budget.sh
+        run: python3 .github/scripts/check_ui_budget.py
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
@@ -159,7 +167,7 @@ jobs:
           SERVICES_JSON: ${{ needs.discover.outputs.services }}
           BASE_URL_OVERRIDE: ${{ inputs.base-url }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-        run: ruby .github/scripts/resolve_render_perf_urls.rb
+        run: python3 .github/scripts/resolve_render_perf_urls.py
 
       - name: Run k6 suites and generate report
         env:
@@ -167,7 +175,7 @@ jobs:
           SERVICE_URLS_JSON: ${{ steps.urls.outputs.service_urls }}
           PROFILE: ${{ inputs.profile }}
           PERF_BEARER_TOKEN: ${{ secrets.PERF_BEARER_TOKEN }}
-        run: ruby .github/scripts/run_render_perf.rb
+        run: python3 .github/scripts/run_render_perf.py
 
       - name: Upload k6 HTML & JSON reports
         if: ${{ !cancelled() }}

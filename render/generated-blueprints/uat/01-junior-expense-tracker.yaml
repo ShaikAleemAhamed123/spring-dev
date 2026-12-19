@@ -1,4 +1,4 @@
-# DO NOT EDIT BY HAND - generated from render/values/uat/01-junior-expense-tracker.yaml by `ruby render/render.rb`.
+# DO NOT EDIT BY HAND - generated from render/values/uat/01-junior-expense-tracker.yaml by `python3 render/render.py`.
 # Blueprint template: render/blueprint.template.yaml | Values schema: render/values.template.yaml
 services:
   - type: web
