@@ -4,7 +4,7 @@
 
 The **Fintech Financial Platform** (`com.fintech:fintech-platform`) is a multi-module Java 21 / Spring Boot 3.4.13 and React 19 / TypeScript monorepo built to establish consistent platform foundations across independent microservices:
 
-- **Shared cross-cutting starters** (`common/authentication-library`, `common/observability-library`, `common/mail-library`) guarantee uniform security, `ProblemDetail` error contracts, OpenTelemetry context propagation, Prometheus/OTLP telemetry, structured logging, and configurable SMTP email delivery for services that opt in.
+- **Shared cross-cutting starters** (`common/authentication-library`, `common/observability-library`, `common/mail-library`) guarantee uniform security, `ProblemDetail` error contracts, OpenTelemetry context propagation, Prometheus/OTLP telemetry, structured logging, and configurable email delivery (Brevo HTTPS API or SMTP fallback) for services that opt in.
 - **Three runnable services** illustrate the architectural progression from a baseline CRUD service ([`01-junior-expense-tracker`](../01-junior-expense-tracker)) to a high-concurrency, bounded-resource engine ([`02-mid-sde2-fintech-wallet`](../02-mid-sde2-fintech-wallet) — the canonical template for new services) and a real-world-style retail banking core ([`03-fintech-banking-core`](../03-fintech-banking-core) — Google onboarding, accounts/balances/ledger, idempotent money movement, audit trails, and async mail notifications).
 - **Two specialized web consoles** ([`fintech-ui`](../fintech-ui) for 01/02 and [`banking-ui`](../banking-ui) for 03) integrate with the backends via runtime-injected environment configuration, Google Identity Services (or test Bearer tokens), and Grafana Faro Real User Monitoring (RUM).
 - **Automated quality, container, deployment, and k6 performance pipelines** auto-discover new modules from repository structure and GitOps values/per-service Blueprint conventions.
@@ -13,7 +13,7 @@ The **Fintech Financial Platform** (`com.fintech:fintech-platform`) is a multi-m
 
 ## 2. System Topology & Container Architecture
 
-Services follow a **database-per-service** boundary with zero synchronous or asynchronous service-to-service RPC today. Each backend runs as a self-contained Spring Boot HTTP API serving JSON (and RFC 9457-style `ProblemDetail` error payloads), while `fintech-ui` and `banking-ui` run as static Nginx SPA containers (or Vite dev/preview servers locally). `03-fintech-banking-core` optionally delivers notification email over SMTP through the shared `MailService`.
+Services follow a **database-per-service** boundary with zero synchronous or asynchronous service-to-service RPC today. Each backend runs as a self-contained Spring Boot HTTP API serving JSON (and RFC 9457-style `ProblemDetail` error payloads), while `fintech-ui` and `banking-ui` run as static Nginx SPA containers (or Vite dev/preview servers locally). `03-fintech-banking-core` optionally delivers notification email through the shared `MailService` (Brevo HTTPS API on port `443` by default, with SMTP fallback).
 
 ```mermaid
 flowchart LR
@@ -50,7 +50,7 @@ flowchart LR
         GrafCloud["Grafana Cloud\nOTLP Gateway + Faro Collector"]
     end
 
-    SMTP["SMTP Server (optional)"]
+    MailProvider["Brevo HTTPS API (:443)\nor SMTP Server (fallback)"]
 
     User --> SPA
     User --> BankSPA
@@ -69,7 +69,7 @@ flowchart LR
     Svc1 -. "Depends on" .-> Common
     Svc2 -. "Depends on" .-> Common
     Svc3 -. "Depends on" .-> Common
-    Svc3 -. "MailService (when configured)" .-> SMTP
+    Svc3 -. "MailService (when configured)" .-> MailProvider
 
     Prom -- "GET /actuator/prometheus" --> Svc1
     Prom -- "GET /actuator/prometheus" --> Svc2
@@ -119,8 +119,8 @@ Standard combinations via `SPRING_PROFILES_ACTIVE`:
 
 Services that send notifications (currently `03-fintech-banking-core`) use the shared `MailService` abstraction rather than wiring Jakarta Mail directly; `01` and `02` deliberately stay mail-free:
 
-- **Spring Boot Native Transport:** SMTP connectivity comes from standard `spring.mail.*` properties (`JavaMailSender` auto-configuration); `spring.mail.username` is the `From` sender address, and the starter adds only application-level defaults under `common.mail.*` (`enabled`, `reply-to`, `subject-prefix`, `encoding`).
-- **Conditional & Opt-Out:** Auto-configuration registers the default `SmtpMailService` only when a `JavaMailSender` bean exists and `common.mail.enabled` is `true`; set `enabled: false` or omit `spring.mail.host` to disable mail in an environment. `03-fintech-banking-core` injects `ObjectProvider<MailService>`, so it boots and reports `notificationQueued: false`/`welcomeEmailQueued: false` when SMTP is unconfigured.
+- **Transport Selection:** `common.mail.brevo.api-key` (for example from `BREVO_API_KEY`) selects `BrevoMailService`, which calls `POST https://api.brevo.com/v3/smtp/email` over HTTPS port `443` with an `api-key` header and JSON payload (sender, `to`/`cc`/`bcc`, reply-to, subject, `htmlContent` when HTML is present or `textContent`, base64 attachments, custom headers). This is the delivery path on Render Free, where outbound SMTP ports `25`/`465`/`587` are blocked. When no Brevo key is configured, `SmtpMailService` uses standard `spring.mail.*` properties (`JavaMailSender` auto-configuration). A custom `MailService` bean overrides both.
+- **Defaults & Opt-Out:** `spring.mail.username` is the `From` sender address in both transports (use a sender verified in Brevo for API delivery) and the SMTP login; application-level defaults live under `common.mail.*` (`enabled`, `reply-to`, `subject-prefix`, `encoding`) and `common.mail.brevo.*` (`sender-name`, `api-url`, `connect-timeout`, `read-timeout`). Auto-configuration registers a provider only when `common.mail.enabled` is `true` and a provider is configured; set `enabled: false` or leave both keys/hosts unset to disable mail. `03-fintech-banking-core` injects `ObjectProvider<MailService>`, so it boots and reports `notificationQueued: false`/`welcomeEmailQueued: false` when no provider is configured.
 - **Extensible Message Model:** Immutable `MailMessage` builder supports plain-text and/or HTML bodies, `to`/`cc`/`bcc`, per-message `replyTo`, attachments, and custom headers. Any service can override the `MailService` bean to plug in another provider without touching callers.
 - **Bounded Offloading & Failure Isolation:** `MailService.send(...)` is synchronous so callers control delivery latency via their bounded executor — `03-fintech-banking-core` dispatches welcome/account/deposit/withdrawal/transfer debit-credit emails on the bounded `notificationExecutor` (`core=4`, `max=8`, `queue=50`, `CallerRunsPolicy`) after the transaction commits. Delivery exceptions are logged and metered (`fintech.banking.emails` with `outcome=failed`) without failing the API request.
 
@@ -181,7 +181,7 @@ flowchart TD
 | `uat` | `render/values/uat/<service>.yaml` -> `render/generated-blueprints/uat/<service>.yaml` | `uat,auth` | Google OIDC | Render Free Tier (`*-uat.onrender.com`) + Grafana Cloud |
 | `prd` | `render/values/prd/<service>.yaml` -> `render/generated-blueprints/prd/<service>.yaml` | `prd,auth` | Google OIDC | Render Free Tier (`fintech-*.onrender.com`) + Grafana Cloud |
 
-All public env vars live in `render/values/<env>/<service>.yaml` (`publicEnvVars`) and are rendered into one-service-per-Blueprint YAML under `render/generated-blueprints/<env>/<service>.yaml`; because Render `fromService` cannot cross Blueprint boundaries, UI API URLs are explicit public values (e.g. `https://fintech-banking-core-dev.onrender.com`). `render/values/{dev,uat,prd}/03-fintech-banking-core.yaml` additionally declares optional `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` (`secretEnvVars` -> `sync: false`), synced from GitHub Secrets through `render-deploy.yml`; when unset, SMTP auto-configuration stays off and banking APIs return `notificationQueued: false`. `ruby render/render.rb check` enforces values/blueprint parity and explicit `SYNC_SECRET_*` mappings in PR Checks and before `main.yml` deploy. `main.yml` accepts comma-separated service folders (or `all`) so multiple services can be deployed in one environment in one dispatch.
+All public env vars live in `render/values/<env>/<service>.yaml` (`publicEnvVars`) and are rendered into one-service-per-Blueprint YAML under `render/generated-blueprints/<env>/<service>.yaml`; because Render `fromService` cannot cross Blueprint boundaries, UI API URLs are explicit public values (e.g. `https://fintech-banking-core-dev.onrender.com`). `render/values/{dev,uat,prd}/03-fintech-banking-core.yaml` additionally declares `SPRING_MAIL_USERNAME` (sender address) and `BREVO_API_KEY` (`secretEnvVars` -> `sync: false`), synced from GitHub Secrets through `render-deploy.yml`; `BREVO_API_KEY` selects the Brevo HTTPS API and works on Render Free. Optional SMTP fallback secrets `SPRING_MAIL_HOST`/`SPRING_MAIL_PASSWORD` are still mapped in `render-deploy.yml` for paid/local SMTP use; when no provider is configured, banking APIs return `notificationQueued: false`. `ruby render/render.rb check` enforces values/blueprint parity and explicit `SYNC_SECRET_*` mappings in PR Checks and before `main.yml` deploy. `main.yml` accepts comma-separated service folders (or `all`) so multiple services can be deployed in one environment in one dispatch.
 
 ---
 

@@ -13,7 +13,7 @@ import java.math.BigDecimal;
 import java.util.function.Supplier;
 
 /**
- * Runs slow SMTP delivery on the bounded 'notificationExecutor' pool after the
+ * Runs slow email delivery on the bounded 'notificationExecutor' pool after the
  * database transaction has committed and released its HikariCP connection.
  * Delivery failures are logged and metered, never propagated to API callers.
  */

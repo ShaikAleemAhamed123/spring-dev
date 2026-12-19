@@ -3,7 +3,7 @@ package com.fintech.common.mail;
 import com.fintech.common.mail.model.MailMessage;
 
 /**
- * Extension point for sending email. Provide a custom bean to replace the default SMTP implementation.
+ * Extension point for sending email. Provide a custom bean to replace the auto-configured provider.
  */
 public interface MailService {
 

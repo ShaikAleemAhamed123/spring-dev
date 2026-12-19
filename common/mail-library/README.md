@@ -1,11 +1,12 @@
 # Common Mail Library (`mail-library`)
 
-Reusable Spring Boot 3 mail starter that auto-configures a synchronous SMTP `MailService` when Spring Boot's `JavaMailSender` is available:
+Reusable Spring Boot 3 mail starter that auto-configures a synchronous `MailService`. It prefers Brevo's HTTPS transactional email API when an API key is configured, with SMTP as a fallback:
 
-- **Transport:** uses Spring Boot's standard `spring.mail.*` properties (`spring.mail.host`, `spring.mail.port`, credentials, TLS, etc.).
-- **Defaults:** `spring.mail.username` is both the SMTP login and the `From` address; optional default `reply-to`, optional `subject-prefix`, and body encoding live under `common.mail.*`.
-- **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers.
-- **Extensibility:** depend on the `MailService` interface; define your own `MailService` bean to replace the default `SmtpMailService` (auto-configuration backs off via `@ConditionalOnMissingBean`).
+- **Brevo HTTPS API (recommended for Render Free):** setting `common.mail.brevo.api-key` (for example from `BREVO_API_KEY`) registers `BrevoMailService`, which calls `POST https://api.brevo.com/v3/smtp/email` over port `443` with the `api-key` header. Render Free blocks outbound SMTP ports `25`, `465`, and `587`.
+- **SMTP fallback:** when no Brevo API key is configured and Spring Boot's `JavaMailSender` is available, `SmtpMailService` uses standard `spring.mail.*` properties (`spring.mail.host`, `spring.mail.port`, credentials, TLS, etc.).
+- **Defaults:** `spring.mail.username` is the `From` sender address in both transports (use a sender email verified in Brevo for API delivery) and the SMTP login. Optional default `reply-to`, `subject-prefix`, body encoding, and Brevo sender name/timeouts live under `common.mail.*`.
+- **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers. Brevo uses `htmlContent` when HTML is present, otherwise `textContent`, base64-encodes attachments, and maps custom headers.
+- **Extensibility:** depend on the `MailService` interface; define your own `MailService` bean to replace the auto-configured provider (auto-configuration backs off via `@ConditionalOnMissingBean`).
 
 ## Build & Install
 
@@ -26,10 +27,11 @@ mvn install
 ```yaml
 spring:
   mail:
-    host: ${MAIL_HOST:localhost}
-    port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}   # SMTP login and From address
-    password: ${MAIL_PASSWORD:}
+    username: ${SPRING_MAIL_USERNAME:}   # From address (verified Brevo sender) / SMTP login
+    # SMTP fallback only (blocked on Render Free):
+    # host: ${SPRING_MAIL_HOST:}
+    # port: ${SPRING_MAIL_PORT:587}
+    # password: ${SPRING_MAIL_PASSWORD:}
 
 common:
   mail:
@@ -37,9 +39,22 @@ common:
     reply-to: ${MAIL_REPLY_TO:}
     subject-prefix: "[Fintech] "
     encoding: UTF-8
+    brevo:
+      api-key: ${BREVO_API_KEY:}         # non-blank selects the HTTPS API provider
+      sender-name: Fintech Banking
+      api-url: https://api.brevo.com/v3/smtp/email
+      connect-timeout: 5s
+      read-timeout: 10s
 ```
 
-The default `MailService` bean is created only when a `JavaMailSender` bean exists (configure `spring.mail.host`, `spring.mail.jndi-name`, or provide your own `JavaMailSender` bean) and `common.mail.enabled` is `true` (default).
+Provider selection:
+
+1. A custom `MailService` bean always wins.
+2. If `common.mail.brevo.api-key` is non-blank, `BrevoMailService` is registered (no `JavaMailSender` or SMTP host needed).
+3. Otherwise, if a `JavaMailSender` bean exists (`spring.mail.host`, `spring.mail.jndi-name`, or a custom bean), `SmtpMailService` is registered.
+4. `common.mail.enabled: false` disables auto-configuration entirely.
+
+Provider failures throw `MailDeliveryException`; missing API key/sender, Brevo non-2xx responses (with HTTP status and a truncated response body), and transport errors are wrapped with helpful context.
 
 ```java
 @Service

@@ -23,7 +23,7 @@ using `02-mid-sde2-fintech-wallet` as the JPA/error/transaction template.
 - **Async email notifications:** Welcome, account-opened, deposit, withdrawal, and transfer
   debit/credit alerts are dispatched after commit on the bounded `notificationExecutor`
   (`core=4`, `max=8`, `queue=50`, `banking-async-`, `CallerRunsPolicy`). Mail is only queued when
-  a `MailService` bean is available; SMTP failures are logged/metered and never fail the API call.
+  a `MailService` bean is available; delivery failures are logged/metered and never fail the API call.
 
 ## Auth & Environment Profiles
 
@@ -39,19 +39,25 @@ environment profile through `SPRING_PROFILES_ACTIVE`:
 ```yaml
 spring:
   mail:
-    host: ${SPRING_MAIL_HOST:}        # omit to disable MailService auto-configuration
+    host: ${SPRING_MAIL_HOST:}         # optional SMTP fallback (blocked on Render Free)
     port: ${SPRING_MAIL_PORT:587}
-    username: ${SPRING_MAIL_USERNAME:} # SMTP login and From address
+    username: ${SPRING_MAIL_USERNAME:} # sender (From) address; verified Brevo sender for API mail
     password: ${SPRING_MAIL_PASSWORD:}
 common:
   mail:
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
+    brevo:
+      api-key: ${BREVO_API_KEY:}       # non-blank selects Brevo HTTPS API
+      sender-name: ${BREVO_SENDER_NAME:Fintech Banking}
 ```
 
+Setting `BREVO_API_KEY` selects the Brevo HTTPS transactional API (`POST https://api.brevo.com/v3/smtp/email` on port `443`), which works on Render Free where outbound SMTP ports `25`/`465`/`587` are blocked. `SPRING_MAIL_USERNAME` must be a sender email verified in Brevo. When `BREVO_API_KEY` is blank, SMTP remains available as a fallback if `SPRING_MAIL_HOST` is set.
+
 Other settings: `PORT` (`8083`), `CORS_ALLOWED_ORIGINS`, `BANKING_DEMO_EMAIL`,
-`BANKING_DEMO_SUB`, `BANKING_DEMO_NAME`. On Render dev/uat/prd, `SPRING_MAIL_HOST`,
-`SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` are optional `sync: false` env vars mapped from
-GitHub Secrets in `render-deploy.yml`.
+`BANKING_DEMO_SUB`, `BANKING_DEMO_NAME`, optional `BREVO_SENDER_NAME`. On Render `dev`/`uat`/`prd`,
+`SPRING_MAIL_USERNAME` (sender) and `BREVO_API_KEY` are optional `sync: false` env vars mapped from
+GitHub Secrets in `render-deploy.yml`; when neither Brevo nor SMTP is configured, the service boots
+without a `MailService` bean and reports `notificationQueued: false`.
 
 ## API
 
