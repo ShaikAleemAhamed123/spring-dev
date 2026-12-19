@@ -26,12 +26,12 @@ public class SmtpMailService implements MailService {
 
     private final JavaMailSender mailSender;
     private final MailProperties properties;
-    private final String fallbackFrom;
+    private final String senderAddress;
 
-    public SmtpMailService(JavaMailSender mailSender, MailProperties properties, String fallbackFrom) {
+    public SmtpMailService(JavaMailSender mailSender, MailProperties properties, String senderAddress) {
         this.mailSender = Objects.requireNonNull(mailSender, "mailSender must not be null");
         this.properties = Objects.requireNonNull(properties, "properties must not be null");
-        this.fallbackFrom = fallbackFrom != null ? fallbackFrom : "";
+        this.senderAddress = senderAddress != null ? senderAddress : "";
     }
 
     @Override
@@ -90,12 +90,11 @@ public class SmtpMailService implements MailService {
     }
 
     private String resolveFrom() {
-        String from = StringUtils.hasText(properties.from()) ? properties.from() : fallbackFrom;
-        if (!StringUtils.hasText(from)) {
+        if (!StringUtils.hasText(senderAddress)) {
             throw new MailDeliveryException(
-                    "No sender address configured: set common.mail.from or spring.mail.username");
+                    "No sender address configured: set spring.mail.username");
         }
-        return from;
+        return senderAddress;
     }
 
     private static int recipientCount(MailMessage message) {

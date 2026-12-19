@@ -41,11 +41,10 @@ spring:
   mail:
     host: ${SPRING_MAIL_HOST:}        # omit to disable MailService auto-configuration
     port: ${SPRING_MAIL_PORT:587}
-    username: ${SPRING_MAIL_USERNAME:}
+    username: ${SPRING_MAIL_USERNAME:} # SMTP login and From address
     password: ${SPRING_MAIL_PASSWORD:}
 common:
   mail:
-    from: ${MAIL_FROM:no-reply@fintech-banking.local}
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
 ```
 

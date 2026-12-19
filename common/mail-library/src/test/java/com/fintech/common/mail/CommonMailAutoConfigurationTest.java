@@ -31,7 +31,6 @@ class CommonMailAutoConfigurationTest {
             assertThat(context).hasNotFailed();
             MailProperties properties = context.getBean(MailProperties.class);
             assertThat(properties.enabled()).isTrue();
-            assertThat(properties.from()).isEmpty();
             assertThat(properties.replyTo()).isEmpty();
             assertThat(properties.subjectPrefix()).isEmpty();
             assertThat(properties.encoding()).isEqualTo("UTF-8");
@@ -41,10 +40,7 @@ class CommonMailAutoConfigurationTest {
     @Test
     void createsSmtpMailServiceWhenJavaMailSenderIsAvailable() {
         contextRunner
-                .withPropertyValues(
-                        "spring.mail.host=localhost",
-                        "common.mail.from=no-reply@fintech.local"
-                )
+                .withPropertyValues("spring.mail.host=localhost")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context).hasSingleBean(MailService.class);
@@ -79,10 +75,7 @@ class CommonMailAutoConfigurationTest {
         };
         contextRunner
                 .withBean(MailService.class, () -> custom)
-                .withPropertyValues(
-                        "spring.mail.host=localhost",
-                        "common.mail.from=no-reply@fintech.local"
-                )
+                .withPropertyValues("spring.mail.host=localhost")
                 .run(context -> {
                     assertThat(context).hasNotFailed();
                     assertThat(context.getBean(MailService.class)).isSameAs(custom);
@@ -93,14 +86,12 @@ class CommonMailAutoConfigurationTest {
     void bindsCustomProperties() {
         contextRunner
                 .withPropertyValues(
-                        "common.mail.from=no-reply@fintech.local",
                         "common.mail.reply-to=support@fintech.local",
                         "common.mail.subject-prefix=FIN-",
                         "common.mail.encoding=UTF-16"
                 )
                 .run(context -> {
                     MailProperties properties = context.getBean(MailProperties.class);
-                    assertThat(properties.from()).isEqualTo("no-reply@fintech.local");
                     assertThat(properties.replyTo()).isEqualTo("support@fintech.local");
                     assertThat(properties.subjectPrefix()).isEqualTo("FIN-");
                     assertThat(properties.encoding()).isEqualTo("UTF-16");
@@ -108,7 +99,7 @@ class CommonMailAutoConfigurationTest {
     }
 
     @Test
-    void wiresSpringMailUsernameAsFallbackSender() throws Exception {
+    void usesSpringMailUsernameAsSender() throws Exception {
         JavaMailSender mailSender = mock(JavaMailSender.class);
         MimeMessage mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);

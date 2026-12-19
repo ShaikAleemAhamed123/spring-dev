@@ -29,8 +29,8 @@ public class CommonMailAutoConfiguration {
     public MailService mailService(
             JavaMailSender mailSender,
             MailProperties properties,
-            @Value("${spring.mail.username:}") String springMailUsername
+            @Value("${spring.mail.username:}") String senderAddress
     ) {
-        return new SmtpMailService(mailSender, properties, springMailUsername);
+        return new SmtpMailService(mailSender, properties, senderAddress);
     }
 }

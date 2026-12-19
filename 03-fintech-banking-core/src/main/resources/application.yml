@@ -30,6 +30,7 @@ spring:
 
   # SMTP is auto-configured only when SPRING_MAIL_HOST is supplied by the environment.
   # The shared mail starter builds MailService from spring.mail.* + common.mail.* defaults.
+  # spring.mail.username is the sender address.
   mail:
     port: ${SPRING_MAIL_PORT:587}
     properties:
@@ -54,7 +55,6 @@ common:
     required-roles:
       - BANKING_USER
   mail:
-    from: ${MAIL_FROM:no-reply@fintech-banking.local}
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
 
 management:

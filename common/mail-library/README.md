@@ -3,7 +3,7 @@
 Reusable Spring Boot 3 mail starter that auto-configures a synchronous SMTP `MailService` when Spring Boot's `JavaMailSender` is available:
 
 - **Transport:** uses Spring Boot's standard `spring.mail.*` properties (`spring.mail.host`, `spring.mail.port`, credentials, TLS, etc.).
-- **Defaults:** configurable sender (`from`, falling back to `spring.mail.username`), optional default `reply-to`, optional `subject-prefix`, and body encoding under `common.mail.*`.
+- **Defaults:** `spring.mail.username` is both the SMTP login and the `From` address; optional default `reply-to`, optional `subject-prefix`, and body encoding live under `common.mail.*`.
 - **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers.
 - **Extensibility:** depend on the `MailService` interface; define your own `MailService` bean to replace the default `SmtpMailService` (auto-configuration backs off via `@ConditionalOnMissingBean`).
 
@@ -28,13 +28,12 @@ spring:
   mail:
     host: ${MAIL_HOST:localhost}
     port: ${MAIL_PORT:1025}
-    username: ${MAIL_USERNAME:}
+    username: ${MAIL_USERNAME:}   # SMTP login and From address
     password: ${MAIL_PASSWORD:}
 
 common:
   mail:
     enabled: ${MAIL_ENABLED:true}
-    from: ${MAIL_FROM:no-reply@fintech.local}
     reply-to: ${MAIL_REPLY_TO:}
     subject-prefix: "[Fintech] "
     encoding: UTF-8

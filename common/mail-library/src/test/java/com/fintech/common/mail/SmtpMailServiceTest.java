@@ -37,12 +37,12 @@ class SmtpMailServiceTest {
         mailSender = mock(JavaMailSender.class);
         mimeMessage = new MimeMessage(Session.getInstance(new Properties()));
         when(mailSender.createMimeMessage()).thenReturn(mimeMessage);
-        properties = new MailProperties(true, "no-reply@fintech.local", "support@fintech.local", "[Fintech] ", "UTF-8");
+        properties = new MailProperties(true, "support@fintech.local", "[Fintech] ", "UTF-8");
     }
 
     @Test
     void sendsPlainTextMailWithConfiguredDefaults() throws Exception {
-        SmtpMailService service = new SmtpMailService(mailSender, properties, "");
+        SmtpMailService service = new SmtpMailService(mailSender, properties, "no-reply@fintech.local");
 
         service.send(MailMessage.builder()
                 .to("alice@example.com")
@@ -66,8 +66,8 @@ class SmtpMailServiceTest {
     }
 
     @Test
-    void fallsBackToSpringMailUsernameWhenFromNotConfigured() throws Exception {
-        properties = new MailProperties(true, "", "", "", "UTF-8");
+    void usesSpringMailUsernameAsSender() throws Exception {
+        properties = new MailProperties(true, "", "", "UTF-8");
         SmtpMailService service = new SmtpMailService(mailSender, properties, "mailer@fintech.local");
 
         service.send(MailMessage.builder()
@@ -82,7 +82,7 @@ class SmtpMailServiceTest {
 
     @Test
     void prefersMessageReplyToOverConfiguredDefault() throws Exception {
-        SmtpMailService service = new SmtpMailService(mailSender, properties, "");
+        SmtpMailService service = new SmtpMailService(mailSender, properties, "no-reply@fintech.local");
 
         service.send(MailMessage.builder()
                 .to("alice@example.com")
@@ -96,7 +96,7 @@ class SmtpMailServiceTest {
 
     @Test
     void sendsMultipartAlternativeWithAttachment() throws Exception {
-        SmtpMailService service = new SmtpMailService(mailSender, properties, "");
+        SmtpMailService service = new SmtpMailService(mailSender, properties, "no-reply@fintech.local");
         byte[] attachmentBytes = "receipt-body".getBytes(StandardCharsets.UTF_8);
 
         service.send(MailMessage.builder()
@@ -150,7 +150,7 @@ class SmtpMailServiceTest {
 
     @Test
     void failsWithoutConfiguredSenderAddress() {
-        properties = new MailProperties(true, "", "", "", "UTF-8");
+        properties = new MailProperties(true, "", "", "UTF-8");
         SmtpMailService service = new SmtpMailService(mailSender, properties, "");
 
         assertThatThrownBy(() -> service.send(MailMessage.builder()
@@ -159,14 +159,14 @@ class SmtpMailServiceTest {
                 .text("Body")
                 .build()))
                 .isInstanceOf(MailDeliveryException.class)
-                .hasMessageContaining("common.mail.from");
+                .hasMessageContaining("spring.mail.username");
         verifyNoInteractions(mailSender);
     }
 
     @Test
     void wrapsTransportFailuresInMailDeliveryException() {
         doThrow(new MailSendException("SMTP unavailable")).when(mailSender).send(any(MimeMessage.class));
-        SmtpMailService service = new SmtpMailService(mailSender, properties, "");
+        SmtpMailService service = new SmtpMailService(mailSender, properties, "no-reply@fintech.local");
 
         assertThatThrownBy(() -> service.send(MailMessage.builder()
                 .to("alice@example.com")

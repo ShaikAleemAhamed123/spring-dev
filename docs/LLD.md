@@ -89,14 +89,13 @@ Registered in [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfi
 
 - `@AutoConfiguration(after = MailSenderAutoConfiguration.class)`, `@ConditionalOnClass({JavaMailSender.class, MimeMessage.class})`, `@ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)`, `@EnableConfigurationProperties(MailProperties.class)`.
 - Exposes `MailService` (`SmtpMailService`) only when a `JavaMailSender` bean exists (`@ConditionalOnBean(JavaMailSender.class)`) and no custom `MailService` is defined (`@ConditionalOnMissingBean(MailService.class)`).
-- Passes `spring.mail.username` as fallback sender when `common.mail.from` is blank; SMTP host/port/credentials/TLS remain standard Spring Boot `spring.mail.*` properties.
+- Uses `spring.mail.username` as the `From` sender address; SMTP host/port/credentials/TLS remain standard Spring Boot `spring.mail.*` properties.
 
 ### 4.2 Configuration Properties (`MailProperties`, prefix `common.mail`)
 
 | Property | Type / Default | Behavior |
 | :--- | :--- | :--- |
 | `common.mail.enabled` | `boolean` (`true`) | Master switch for registering the default `MailService` bean |
-| `common.mail.from` | `String` (`""`) | Default `From` address; falls back to `spring.mail.username` |
 | `common.mail.reply-to` | `String` (`""`) | Default `Reply-To` address; overridable per message |
 | `common.mail.subject-prefix` | `String` (`""`) | Prefix prepended to every message subject |
 | `common.mail.encoding` | `String` (`UTF-8`) | Character encoding applied to message parts |
@@ -105,10 +104,10 @@ Registered in [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfi
 - **`MailService#send(MailMessage)`** ([`MailService.java`](../common/mail-library/src/main/java/com/fintech/common/mail/MailService.java)): extension point for email delivery; default `SmtpMailService` builds a `MimeMessage` with `MimeMessageHelper` and calls `JavaMailSender#send`.
 - **`MailMessage` builder** ([`MailMessage.java`](../common/mail-library/src/main/java/com/fintech/common/mail/model/MailMessage.java)): immutable payload with `to`, `cc`, `bcc` (at least one recipient required), non-blank `subject`, `text` and/or `html` body, optional per-message `replyTo`, `MailAttachment` list, and custom headers. `MailAttachment` defensively copies content bytes.
 - **Multipart handling:** plain-text-only sends `text/plain`; HTML sends `text/html`; both produce a multipart alternative; any attachment switches the root to `multipart/mixed`.
-- **Failure Contract:** missing sender (`common.mail.from` and `spring.mail.username` blank) or mail build/transport failures throw unchecked `MailDeliveryException` (wrapping `MessagingException`/Spring `MailException`).
+- **Failure Contract:** missing sender (`spring.mail.username` blank) or mail build/transport failures throw unchecked `MailDeliveryException` (wrapping `MessagingException`/Spring `MailException`).
 - **Extensibility:** define a custom `MailService` bean to replace `SmtpMailService`; auto-configuration backs off automatically. Sending is synchronous by design so services offload via their bounded executor.
 - **Consumer (`03-fintech-banking-core`):** `NotificationService` checks `ObjectProvider<MailService>.getIfAvailable()` before queueing work (returning `notificationQueued`/`welcomeEmailQueued=false` when absent) and delegates to `AsyncMailDispatcher` (`@Async("notificationExecutor")`), which builds immutable `MailMessage` welcome/account/deposit/withdrawal/transfer debit+credit bodies, catches delivery failures, and records `fintech.banking.emails` (`type`, `outcome`). `01`/`02` do not depend on `mail-library`.
-- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, custom-bean back-off, username fallback), `SmtpMailServiceTest` (plain/HTML/attachment MIME assembly, sender resolution, failure wrapping), and `MailMessageTest` (validation, immutability).
+- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, custom-bean back-off, username sender), `SmtpMailServiceTest` (plain/HTML/attachment MIME assembly, sender resolution, failure wrapping), and `MailMessageTest` (validation, immutability).
 
 ---
 
@@ -218,7 +217,7 @@ sequenceDiagram
 
 ### 5.4 `03-fintech-banking-core` Data Model, Flows & APIs
 
-- **Runtime/Config:** Port `${PORT:8083}`, H2 `bankingdb` (`ddl-auto: create-drop`), Hikari `FintechBankingHikariPool` (`max=10`, `minIdle=5`, `connectionTimeout=2000ms`, `leakDetectionThreshold=3000ms`), Tomcat `max=20`/`min-spare=5`, `open-in-view: false`, `public-paths: [/api/health]`, `required-roles: [BANKING_USER]`, Hibernate statistics on. Profiles: `application-auth.yml` (`GOOGLE_CLIENT_ID`, verified email, role `BANKING_USER`) and `application-test-auth.yml` (`PERF_BEARER_TOKEN` default `test-perf-token`, fixed `PERF_PRINCIPAL` default `perf-banker@fintech.local`, role `BANKING_USER`). Optional mail settings under `spring.mail.*` + `common.mail.from`/`subject-prefix`.
+- **Runtime/Config:** Port `${PORT:8083}`, H2 `bankingdb` (`ddl-auto: create-drop`), Hikari `FintechBankingHikariPool` (`max=10`, `minIdle=5`, `connectionTimeout=2000ms`, `leakDetectionThreshold=3000ms`), Tomcat `max=20`/`min-spare=5`, `open-in-view: false`, `public-paths: [/api/health]`, `required-roles: [BANKING_USER]`, Hibernate statistics on. Profiles: `application-auth.yml` (`GOOGLE_CLIENT_ID`, verified email, role `BANKING_USER`) and `application-test-auth.yml` (`PERF_BEARER_TOKEN` default `test-perf-token`, fixed `PERF_PRINCIPAL` default `perf-banker@fintech.local`, role `BANKING_USER`). Optional mail settings under `spring.mail.*` (`username` is the sender) + `common.mail.subject-prefix`.
 - **Entities:**
   - `Customer` (`customers`): unique `google_sub` (immutable Google subject), unique `email`, `fullName`, `pictureUrl`, `createdAt`, `lastLoginAt`, `@Version`.
   - `BankAccount` (`bank_accounts`): unique `account_number` (`FNB` + 10 digits), optional nickname, `AccountType` (`CHECKING`/`SAVINGS`), `AccountStatus` (`ACTIVE`/`FROZEN`/`CLOSED`), 3-letter currency, `BigDecimal balance` (`precision 19 scale 4`), `@Version`, many-to-one `Customer`.
