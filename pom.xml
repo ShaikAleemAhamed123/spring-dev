@@ -22,8 +22,10 @@
     <modules>
         <module>common/authentication-library</module>
         <module>common/observability-library</module>
+        <module>common/mail-library</module>
         <module>01-junior-expense-tracker</module>
         <module>02-mid-sde2-fintech-wallet</module>
+        <module>03-fintech-banking-core</module>
     </modules>
 
     <properties>
@@ -40,6 +42,11 @@
             <dependency>
                 <groupId>com.fintech.common</groupId>
                 <artifactId>observability-library</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.fintech.common</groupId>
+                <artifactId>mail-library</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

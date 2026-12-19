@@ -1,0 +1,13 @@
+name: fintech-console-ui
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:prd
+healthCheckPath: /
+publicEnvVars:
+  VITE_EXPENSE_API_BASE_URL: https://fintech-expense-tracker.onrender.com
+  VITE_WALLET_API_BASE_URL: https://fintech-wallet-engine.onrender.com
+  VITE_GOOGLE_CLIENT_ID: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
+  VITE_FARO_APP_NAME: fintech-console-ui
+  VITE_FARO_ENV: prd
+secretEnvVars:
+  - VITE_FARO_COLLECTOR_URL

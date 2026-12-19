@@ -11,21 +11,25 @@ Standard **Grafana k6** performance framework with a reusable shared library (`c
 - `services/01-junior-expense-tracker.js` — Account + Expense CRUD baseline (`GET /api/accounts`, `GET /api/expenses`, `POST /api/expenses`, `DELETE /api/expenses/{id}`) using an isolated setup account.
 - `services/02-mid-sde2-fintech-wallet.js` — Transfer concurrency (`POST /api/transfers` ping-pong `1 <-> 2` exercising `PESSIMISTIC_WRITE`), SQL strategy benchmark (`JOIN_FETCH` vs `ENTITY_GRAPH` vs `N_PLUS_ONE_NAIVE`), `@Version` optimistic limit updates (`200`/`409`), and Hikari/Tomcat diagnostics (`/api/diagnostics/pools`).
 - `services/fintech-ui.js` — Static shell & runtime `/env-config.js` (`Cache-Control: no-store`) availability/latency check. For UI asset payload budgets, run `cd fintech-ui && npm run perf:budget`.
+- `services/03-fintech-banking-core.js` — Session setup, seeded account ping-pong transfers (`POST /api/transfers` alternating direction with `1`-cent unique references), account/ledger reads, and pool diagnostics.
+- `services/banking-ui.js` — Static shell & runtime `/env-config.js` (`Cache-Control: no-store`) availability/latency check. For UI asset payload budgets, run `cd banking-ui && npm run perf:budget`.
 
 ## Running Locally
 
-Start both backend services in **`local,test-auth`** mode (so requests stack as distinct `perf-<id>@fintech.local` users via `TestAuthFilter`) and optionally start the local Prometheus + Grafana stack:
+Start the backend services in **`local,test-auth`** mode (so requests stack as `perf-banker@fintech.local` or distinct `perf-<id>@fintech.local` users via `TestAuthFilter`) and optionally start the local Prometheus + Grafana stack:
 
 ```bash
 # Terminal 1: Observability stack (http://localhost:3000)
 docker compose -f observability/docker-compose.yml up -d
 
-# Terminal 2 & 3: Backends with local,test-auth
+# Terminal 2-4: Backends with local,test-auth
 mvn -pl 01-junior-expense-tracker spring-boot:run -Dspring-boot.run.profiles=local,test-auth
 mvn -pl 02-mid-sde2-fintech-wallet spring-boot:run -Dspring-boot.run.profiles=local,test-auth
+mvn -pl 03-fintech-banking-core spring-boot:run -Dspring-boot.run.profiles=local,test-auth
 
-# Terminal 4 (optional if testing fintech-ui):
+# Terminal 5-6 (optional if testing the UIs):
 cd fintech-ui && npm run perf:budget && npx vite preview --port 5173
+cd banking-ui && npm run perf:budget && npx vite preview --port 5174
 ```
 
 Run tests with [`run.sh`](./run.sh) (uses native `k6` if installed, or `docker run grafana/k6:latest` otherwise):

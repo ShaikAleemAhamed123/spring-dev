@@ -1,0 +1,15 @@
+name: fintech-banking-core-dev
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/03-fintech-banking-core:dev
+healthCheckPath: /api/health
+publicEnvVars:
+  SPRING_PROFILES_ACTIVE: dev,auth
+  GOOGLE_CLIENT_ID: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
+  CORS_ALLOWED_ORIGINS: https://*.onrender.com
+secretEnvVars:
+  - GRAFANA_OTLP_ENDPOINT
+  - GRAFANA_OTLP_AUTH_HEADER
+  - SPRING_MAIL_HOST
+  - SPRING_MAIL_USERNAME
+  - SPRING_MAIL_PASSWORD

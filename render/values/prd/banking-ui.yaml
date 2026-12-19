@@ -1,0 +1,12 @@
+name: fintech-banking-ui
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:prd
+healthCheckPath: /
+publicEnvVars:
+  VITE_BANKING_API_BASE_URL: https://fintech-banking-core.onrender.com
+  VITE_GOOGLE_CLIENT_ID: 586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com
+  VITE_FARO_APP_NAME: banking-ui
+  VITE_FARO_ENV: prd
+secretEnvVars:
+  - VITE_FARO_COLLECTOR_URL

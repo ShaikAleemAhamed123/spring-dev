@@ -1,0 +1,11 @@
+name: fintech-banking-ui-perf
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:perf
+healthCheckPath: /
+publicEnvVars:
+  VITE_BANKING_API_BASE_URL: https://fintech-banking-core-perf.onrender.com
+  VITE_FARO_APP_NAME: banking-ui
+  VITE_FARO_ENV: perf
+secretEnvVars:
+  - VITE_FARO_COLLECTOR_URL

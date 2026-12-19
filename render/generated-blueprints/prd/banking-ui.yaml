@@ -1,0 +1,21 @@
+# DO NOT EDIT BY HAND - generated from render/values/prd/banking-ui.yaml by `ruby render/render.rb`.
+# Blueprint template: render/blueprint.template.yaml | Values schema: render/values.template.yaml
+services:
+  - type: web
+    name: fintech-banking-ui
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:prd
+    healthCheckPath: /
+    envVars:
+      - key: VITE_BANKING_API_BASE_URL
+        value: "https://fintech-banking-core.onrender.com"
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: "586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com"
+      - key: VITE_FARO_APP_NAME
+        value: "banking-ui"
+      - key: VITE_FARO_ENV
+        value: "prd"
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false

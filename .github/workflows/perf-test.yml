@@ -8,7 +8,7 @@ on:
         type: string
         default: 'local'
       service:
-        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
         type: string
         default: 'all'
       profile:
@@ -30,7 +30,7 @@ on:
         default: 'local'
         required: true
       service:
-        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, fintech-ui) or all'
+        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
         type: string
         default: 'all'
         required: true
@@ -60,32 +60,14 @@ jobs:
       has_maven: ${{ steps.scan.outputs.has_maven }}
       maven_modules: ${{ steps.scan.outputs.maven_modules }}
       has_ui: ${{ steps.scan.outputs.has_ui }}
+      ui_services: ${{ steps.scan.outputs.ui_services }}
     steps:
       - uses: actions/checkout@v4
 
       - id: scan
         env:
           TARGET_SERVICE: ${{ inputs.service }}
-        run: |
-          ruby -rjson -e '
-            target = ENV["TARGET_SERVICE"].to_s.strip
-            available = Dir.glob("perf-tests/services/*.js").map { |p| File.basename(p, ".js") }.sort
-            abort("No perf scripts found under perf-tests/services") if available.empty?
-
-            selected = (target.empty? || target == "all") ? available : [target]
-            missing = selected.reject { |s| available.include?(s) }
-            abort("Perf script not found for: #{missing.join(", ")}") unless missing.empty?
-
-            maven_mods = selected.select { |s| File.exist?(File.join(s, "pom.xml")) }
-            outputs = {
-              "services" => JSON.generate(selected),
-              "maven_modules" => maven_mods.join(","),
-              "has_maven" => (!maven_mods.empty?).to_s,
-              "has_ui" => selected.include?("fintech-ui").to_s
-            }
-            File.open(ENV.fetch("GITHUB_OUTPUT"), "a") { |f| outputs.each { |k, v| f.puts("#{k}=#{v}") } }
-            puts JSON.pretty_generate(outputs)
-          '
+        run: ruby .github/scripts/discover_perf_targets.rb
 
   perf-local:
     name: Perf Local (${{ inputs.profile }})
@@ -109,17 +91,18 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: fintech-ui/package-lock.json
+          cache-dependency-path: |
+            fintech-ui/package-lock.json
+            banking-ui/package-lock.json
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
 
       - name: Check UI bundle performance budget
         if: needs.discover.outputs.has_ui == 'true'
-        working-directory: fintech-ui
-        run: |
-          npm ci
-          npm run perf:budget
+        env:
+          UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
+        run: bash .github/scripts/check_ui_budget.sh
 
       - name: Package backend services
         if: needs.discover.outputs.has_maven == 'true'
@@ -132,54 +115,7 @@ jobs:
           SERVICES_JSON: ${{ needs.discover.outputs.services }}
           PROFILE: ${{ inputs.profile }}
           BASE_URL_OVERRIDE: ${{ inputs.base-url }}
-        run: |
-          PIDS=()
-          cleanup() {
-            for pid in "${PIDS[@]:-}"; do
-              kill "$pid" 2>/dev/null || true
-            done
-          }
-          trap cleanup EXIT
-
-          SERVICES="$(ruby -rjson -e 'puts JSON.parse(ENV["SERVICES_JSON"]).join(" ")')"
-          for svc in $SERVICES; do
-            if [ -f "${svc}/pom.xml" ]; then
-              JAR="$(find "${svc}/target" -maxdepth 1 -name '*.jar' ! -name '*.original' | head -n1)"
-              test -n "$JAR"
-              SPRING_PROFILES_ACTIVE=local,test-auth java -jar "$JAR" >"/tmp/${svc}.log" 2>&1 &
-              PIDS+=("$!")
-            elif [ "$svc" = "fintech-ui" ]; then
-              (cd fintech-ui && npx vite preview --host 127.0.0.1 --port 5173 --strictPort) >"/tmp/fintech-ui.log" 2>&1 &
-              PIDS+=("$!")
-            fi
-          done
-
-          overall_status=0
-          failed_services=()
-          for svc in $SERVICES; do
-            if ! BASE_URL="${BASE_URL_OVERRIDE}" ./perf-tests/run.sh "$svc" "$PROFILE" local; then
-              overall_status=1
-              failed_services+=("$svc")
-              if [ -f "/tmp/${svc}.log" ]; then
-                cp "/tmp/${svc}.log" "perf-tests/reports/${svc}-${PROFILE}-local.service.log" || true
-                echo "=== Tail of /tmp/${svc}.log ==="
-                tail -n 40 "/tmp/${svc}.log" || true
-              fi
-            fi
-          done
-
-          python3 perf-tests/common/perf_helper.py summarize \
-            --reports-dir perf-tests/reports \
-            --title "Perf Local (${PROFILE})" \
-            --html perf-tests/reports/index.html \
-            --markdown "${GITHUB_STEP_SUMMARY}" \
-            --only "$(ruby -rjson -e 'puts JSON.parse(ENV["SERVICES_JSON"]).join(",")')" \
-            --gh-annotations
-
-          if [ "$overall_status" -ne 0 ]; then
-            echo "Perf suite failed for: ${failed_services[*]}" >&2
-          fi
-          exit "$overall_status"
+        run: bash .github/scripts/run_local_perf.sh
 
       - name: Upload k6 HTML & JSON reports
         if: ${{ !cancelled() }}
@@ -204,75 +140,34 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-          cache-dependency-path: fintech-ui/package-lock.json
+          cache-dependency-path: |
+            fintech-ui/package-lock.json
+            banking-ui/package-lock.json
 
       - name: Check UI bundle performance budget
         if: needs.discover.outputs.has_ui == 'true'
-        working-directory: fintech-ui
-        run: |
-          npm ci
-          npm run perf:budget
+        env:
+          UI_SERVICES: ${{ needs.discover.outputs.ui_services }}
+        run: bash .github/scripts/check_ui_budget.sh
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
 
-      - name: Resolve Render perf service URLs and run k6 suites
+      - name: Resolve Render perf service URLs
+        id: urls
         env:
           SERVICES_JSON: ${{ needs.discover.outputs.services }}
-          PROFILE: ${{ inputs.profile }}
           BASE_URL_OVERRIDE: ${{ inputs.base-url }}
           RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+        run: ruby .github/scripts/resolve_render_perf_urls.rb
+
+      - name: Run k6 suites and generate report
+        env:
+          SERVICES_JSON: ${{ needs.discover.outputs.services }}
+          SERVICE_URLS_JSON: ${{ steps.urls.outputs.service_urls }}
+          PROFILE: ${{ inputs.profile }}
           PERF_BEARER_TOKEN: ${{ secrets.PERF_BEARER_TOKEN }}
-        run: |
-          ruby -ryaml -rjson -rnet/http -ruri -e '
-            services = JSON.parse(ENV.fetch("SERVICES_JSON"))
-            profile = ENV.fetch("PROFILE")
-            override = ENV["BASE_URL_OVERRIDE"].to_s.strip
-            api_key = ENV["RENDER_API_KEY"].to_s.strip
-            token = ENV["PERF_BEARER_TOKEN"].to_s.strip
-
-            blueprint = File.exist?("render-perf.yaml") ? (YAML.load_file("render-perf.yaml") || {}) : {}
-            bp_services = Array(blueprint["services"])
-
-            failed_services = []
-            services.each do |svc|
-              base_url = override
-              if base_url.empty? && !api_key.empty?
-                cfg = bp_services.find { |s| s.dig("image", "url").to_s.split(":").first.end_with?("/#{svc.downcase}") }
-                if cfg
-                  uri = URI("https://api.render.com/v1/services?name=#{URI.encode_www_form_component(cfg["name"])}&limit=20")
-                  req = Net::HTTP::Get.new(uri)
-                  req["Authorization"] = "Bearer #{api_key}"
-                  req["Accept"] = "application/json"
-                  res = Net::HTTP.start(uri.hostname, uri.port, use_ssl: true) { |http| http.request(req) }
-                  if res.is_a?(Net::HTTPSuccess)
-                    match = JSON.parse(res.body).find { |item| item.dig("service", "name") == cfg["name"] }
-                    base_url = match&.dig("service", "serviceDetails", "url").to_s
-                  end
-                end
-              end
-
-              cmd = [{"PERF_BEARER_TOKEN" => token}, "./perf-tests/run.sh", svc, profile, "perf"]
-              cmd[0]["BASE_URL"] = base_url unless base_url.empty?
-              cmd[0].delete("PERF_BEARER_TOKEN") if token.empty?
-              puts "Running: ./perf-tests/run.sh #{svc} #{profile} perf#{base_url.empty? ? "" : " (BASE_URL=#{base_url})"}"
-              failed_services << svc unless system(*cmd)
-            end
-
-            summary_args = [
-              "python3", "perf-tests/common/perf_helper.py", "summarize",
-              "--reports-dir", "perf-tests/reports",
-              "--title", "Perf Render (#{profile})",
-              "--html", "perf-tests/reports/index.html",
-              "--only", services.join(","),
-              "--gh-annotations"
-            ]
-            step_summary = ENV["GITHUB_STEP_SUMMARY"].to_s.strip
-            summary_args.push("--markdown", step_summary) unless step_summary.empty?
-            system(*summary_args) || warn("Warning: failed to generate perf summary")
-
-            abort("Perf suite failed for: #{failed_services.join(", ")}") unless failed_services.empty?
-          '
+        run: ruby .github/scripts/run_render_perf.rb
 
       - name: Upload k6 HTML & JSON reports
         if: ${{ !cancelled() }}

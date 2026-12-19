@@ -14,7 +14,7 @@ on:
         default: 'dev'
         required: true
       service:
-        description: 'Folder name (e.g. 01-junior-expense-tracker, fintech-ui) or all'
+        description: 'Folder name(s) comma-separated (e.g. 03-fintech-banking-core,banking-ui) or all'
         type: string
         default: 'all'
       push-images:
@@ -39,7 +39,6 @@ jobs:
     name: Discover Projects (${{ inputs.environment }})
     runs-on: ubuntu-latest
     outputs:
-      blueprint: ${{ steps.scan.outputs.blueprint }}
       maven_services: ${{ steps.scan.outputs.maven_services }}
       has_maven: ${{ steps.scan.outputs.has_maven }}
       node_services: ${{ steps.scan.outputs.node_services }}
@@ -51,68 +50,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Validate Render blueprints
+        run: ruby render/render.rb check
+
       - id: scan
         env:
           TARGET_SERVICE: ${{ inputs.service }}
           TARGET_ENV: ${{ inputs.environment }}
-        run: |
-          ruby -rjson -ryaml -e '
-            target = ENV["TARGET_SERVICE"].to_s.strip
-            target_env = ENV.fetch("TARGET_ENV").strip
-            blueprint_path = "render-#{target_env}.yaml"
-            abort("Render blueprint not found: #{blueprint_path}") unless File.exist?(blueprint_path)
-
-            run_all = target.empty? || target == "all" || target == "."
-            abort("Service folder not found: #{target}") if !run_all && !Dir.exist?(target)
-
-            maven_modules = []
-            if File.exist?("pom.xml")
-              pom_xml = File.read("pom.xml").gsub(/<!--.*?-->/m, "")
-              maven_modules = pom_xml.scan(%r{<module>([^<]+)</module>}).flatten.map(&:strip)
-            end
-            standalone_poms = Dir.glob("*/pom.xml").map { |p| File.dirname(p) }
-            all_maven = (maven_modules + standalone_poms).uniq.select { |d| File.exist?(File.join(d, "pom.xml")) }
-
-            all_node = Dir.glob("*/package.json").map { |p| File.dirname(p) }.uniq.sort
-
-            render_cfg = YAML.load_file(blueprint_path) || {}
-            render_services = Array(render_cfg["services"])
-
-            def service_folder(svc)
-              return svc["rootDir"] if svc["rootDir"] && !svc["rootDir"].empty?
-              return File.dirname(svc["dockerfilePath"]).sub(%r{\A\./}, "") if svc["dockerfilePath"]
-              return svc.dig("image", "url").split(":").first.split("/").last if svc.dig("image", "url")
-              svc["name"]
-            end
-
-            static_folders = render_services.select { |s| s["runtime"] == "static" }.map { |s| service_folder(s) }
-            image_folders = render_services.select { |s| %w[image docker].include?(s["runtime"]) }.map { |s| service_folder(s) }
-
-            selected_maven = run_all ? all_maven : all_maven.select { |m| m == target }
-            selected_node = run_all ? all_node : all_node.select { |n| n == target }
-
-            candidates = run_all ? (all_maven + all_node).uniq : [target]
-            selected_docker = candidates.select do |dir|
-              File.exist?(File.join(dir, "Dockerfile")) && (image_folders.empty? || image_folders.include?(dir))
-            end
-            selected_static = (run_all ? all_node : [target]).select { |dir| static_folders.include?(dir) }
-
-            outputs = {
-              "blueprint" => blueprint_path,
-              "maven_services" => JSON.generate(selected_maven),
-              "has_maven" => (!selected_maven.empty?).to_s,
-              "node_services" => JSON.generate(selected_node),
-              "has_node" => (!selected_node.empty?).to_s,
-              "docker_services" => JSON.generate(selected_docker),
-              "has_docker" => (!selected_docker.empty?).to_s,
-              "static_services" => JSON.generate(selected_static),
-              "has_static" => (!selected_static.empty?).to_s
-            }
-            File.open(ENV.fetch("GITHUB_OUTPUT"), "a") do |f|
-              outputs.each { |k, v| f.puts("#{k}=#{v}") }
-            end
-            puts JSON.pretty_generate(outputs)
-          '
+        run: ruby .github/scripts/discover_projects.rb
 
   maven-ci:
     needs: discover
@@ -172,8 +117,8 @@ jobs:
     with:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
-      blueprint: ${{ needs.discover.outputs.blueprint }}
       image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
+      deploy: true
     secrets: inherit
 
   deploy-static:
@@ -191,6 +136,6 @@ jobs:
     with:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
-      blueprint: ${{ needs.discover.outputs.blueprint }}
       image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
+      deploy: true
     secrets: inherit

@@ -1,0 +1,12 @@
+name: fintech-console-ui-perf
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:perf
+healthCheckPath: /
+publicEnvVars:
+  VITE_EXPENSE_API_BASE_URL: https://fintech-expense-tracker-perf.onrender.com
+  VITE_WALLET_API_BASE_URL: https://fintech-wallet-engine-perf.onrender.com
+  VITE_FARO_APP_NAME: fintech-console-ui
+  VITE_FARO_ENV: perf
+secretEnvVars:
+  - VITE_FARO_COLLECTOR_URL

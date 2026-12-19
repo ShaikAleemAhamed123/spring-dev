@@ -16,3 +16,8 @@ scrape_configs:
     metrics_path: /actuator/prometheus
     static_configs:
       - targets: ["127.0.0.1:8082"]
+
+  - job_name: fintech-banking-core
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["127.0.0.1:8083"]

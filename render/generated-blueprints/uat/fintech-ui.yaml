@@ -1,0 +1,23 @@
+# DO NOT EDIT BY HAND - generated from render/values/uat/fintech-ui.yaml by `ruby render/render.rb`.
+# Blueprint template: render/blueprint.template.yaml | Values schema: render/values.template.yaml
+services:
+  - type: web
+    name: fintech-console-ui-uat
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:uat
+    healthCheckPath: /
+    envVars:
+      - key: VITE_EXPENSE_API_BASE_URL
+        value: "https://fintech-expense-tracker-uat.onrender.com"
+      - key: VITE_WALLET_API_BASE_URL
+        value: "https://fintech-wallet-engine-uat.onrender.com"
+      - key: VITE_GOOGLE_CLIENT_ID
+        value: "586367066399-jjsihhg90rdqsog8s5infjiqgpl3la12.apps.googleusercontent.com"
+      - key: VITE_FARO_APP_NAME
+        value: "fintech-console-ui"
+      - key: VITE_FARO_ENV
+        value: "uat"
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false
