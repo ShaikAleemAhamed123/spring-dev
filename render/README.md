@@ -132,7 +132,11 @@ matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope
   (`POST https://api.brevo.com/v3/smtp/email` on port `443`).
   `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (default `587`), and
   `SPRING_MAIL_PASSWORD` remain optional SMTP fallback settings for local or
-  paid plans. There is no `MAIL_FROM` variable.
+  paid plans. There is no `MAIL_FROM` variable. Use a Brevo **API** key
+  (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`); the HTTPS API rejects SMTP
+  keys with HTTP `401`. See
+  [Email deliverability follow-up](#email-deliverability-follow-up-custom-sender-domain)
+  for custom-domain DKIM/DMARC setup.
 - Optional `perf` remote k6 authentication: `PERF_BEARER_TOKEN` (also synced to
   Render `perf` backends; if omitted on both sides they use the
   `test-perf-token` default).
@@ -259,6 +263,41 @@ tag value that was actually pushed.
   `environment=perf`; it uses the `perf` GitHub Environment `RENDER_API_KEY`
   and `PERF_BEARER_TOKEN` to resolve URLs and authenticate against
   `perf,test-auth` backends.
+
+### Email deliverability follow-up (custom sender domain)
+
+Brevo's HTTPS API solves Render Free's blocked outbound SMTP ports, but not
+inbox placement. Observed in `prd` on 2026-12-19: a welcome email from a
+verified Gmail sender was accepted by Brevo
+(`fintech_banking_emails_total{outcome="sent",type="welcome"}`) and landed in
+Gmail **spam**. Gmail, Yahoo, and Microsoft require aligned DKIM + DMARC for
+senders; a consumer-domain `From` address (e.g. `@gmail.com`) cannot satisfy
+those checks because you do not control that domain's DNS/DKIM keys.
+
+To fix deliverability later (no application code or Render Blueprint change
+needed; sender comes from `SPRING_MAIL_USERNAME`):
+
+1. In Brevo -> **Senders, Domains & Dedicated IPs -> Domains**, add an owned
+   sending domain (e.g. `yourdomain.com`).
+2. Publish the exact DNS records Brevo provides at your registrar:
+   domain-verification record, DKIM record(s), and DMARC record (`_dmarc`
+   TXT), plus SPF records if Brevo requires them for your setup.
+3. Wait for DNS propagation, then click **Verify / Authenticate** in Brevo
+   until the domain and sender show as compliant/active.
+4. Add and verify a sender on that domain (e.g.
+   `notifications@yourdomain.com`).
+5. Update the GitHub Secret `SPRING_MAIL_USERNAME` to that exact verified
+   sender address. Keep `BREVO_API_KEY` as a Brevo **API** key (`xkeysib-...`);
+   Brevo SMTP keys (`xsmtpsib-...`) return HTTP `401` from the HTTPS API.
+6. Sync secrets to Render and redeploy `03-fintech-banking-core` in the target
+   environment (`render-deploy.yml` with `deploy=false` then deploy, or with
+   `deploy=true`). GitHub Secret updates do not trigger workflows themselves.
+7. Sign in / trigger a notification and verify
+   `fintech_banking_emails_total{outcome="sent"}` in Prometheus plus inbox
+   placement (check spam during transition).
+
+When configured, record the chosen domain, sender address, and DKIM/DMARC
+verification date in this section.
 
 ### Environment notes
 
