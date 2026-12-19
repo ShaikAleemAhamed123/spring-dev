@@ -53,6 +53,19 @@ common:
 
 Setting `BREVO_API_KEY` selects the Brevo HTTPS transactional API (`POST https://api.brevo.com/v3/smtp/email` on port `443`), which works on Render Free where outbound SMTP ports `25`/`465`/`587` are blocked. `SPRING_MAIL_USERNAME` must be a sender email verified in Brevo. When `BREVO_API_KEY` is blank, SMTP remains available as a fallback if `SPRING_MAIL_HOST` is set.
 
+### Email deliverability / custom sender domain
+
+Brevo HTTPS delivery is working, but sender reputation/authentication still controls inbox placement. Observed in `prd` on 2026-12-19: a welcome email from a verified Gmail sender was accepted by Brevo (`fintech_banking_emails_total{outcome="sent",type="welcome"}`) and landed in Gmail **spam**. Gmail, Yahoo, and Microsoft require aligned DKIM + DMARC; a consumer-domain sender such as `@gmail.com` cannot satisfy those checks because its DNS/DKIM keys are not under our control.
+
+For production deliverability later, no code changes are needed — only Brevo/DNS/GitHub Secret updates:
+
+1. In Brevo -> **Senders, Domains & Dedicated IPs -> Domains**, add an owned sending domain.
+2. Add Brevo's DNS records at the registrar (domain verification, DKIM, DMARC `_dmarc` TXT, plus SPF if Brevo requires it) and wait for verification/authentication.
+3. Use a verified sender on that domain for `SPRING_MAIL_USERNAME`, update the GitHub Secret, sync to Render via `render-deploy.yml`, and redeploy.
+4. Also note `BREVO_API_KEY` must be a Brevo **API** key (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`), which returns HTTP `401` from the HTTPS API.
+
+See [`render/README.md`](../render/README.md#email-deliverability-follow-up-custom-sender-domain) for the full checklist and observability verification steps.
+
 Other settings: `PORT` (`8083`), `CORS_ALLOWED_ORIGINS`, `BANKING_DEMO_EMAIL`,
 `BANKING_DEMO_SUB`, `BANKING_DEMO_NAME`, optional `BREVO_SENDER_NAME`. On Render `dev`/`uat`/`prd`,
 `SPRING_MAIL_USERNAME` (sender) and `BREVO_API_KEY` are optional `sync: false` env vars mapped from
