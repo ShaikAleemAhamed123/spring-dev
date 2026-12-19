@@ -18,7 +18,7 @@ public class AsyncConfig implements AsyncConfigurer {
     private static final Logger log = LoggerFactory.getLogger(AsyncConfig.class);
 
     /**
-     * Bounded executor for slow downstream side-effects (SMTP email delivery).
+     * Bounded executor for slow downstream side-effects (email delivery).
      * Never share the Tomcat request pool or hold DB connections across async I/O.
      */
     @Bean(name = "notificationExecutor")

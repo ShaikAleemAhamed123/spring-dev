@@ -116,6 +116,7 @@ jobs:
           SYNC_SECRET_SPRING_MAIL_HOST: ${{ secrets.SPRING_MAIL_HOST }}
           SYNC_SECRET_SPRING_MAIL_USERNAME: ${{ secrets.SPRING_MAIL_USERNAME }}
           SYNC_SECRET_SPRING_MAIL_PASSWORD: ${{ secrets.SPRING_MAIL_PASSWORD }}
+          SYNC_SECRET_BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
           BLUEPRINT_PATH: ${{ steps.target.outputs.blueprint_path }}
           SERVICE_NAME: ${{ steps.target.outputs.service_name }}
           SERVICE_ID: ${{ steps.service.outputs.service_id }}

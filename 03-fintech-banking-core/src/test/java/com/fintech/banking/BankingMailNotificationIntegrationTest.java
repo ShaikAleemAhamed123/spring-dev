@@ -135,11 +135,11 @@ class BankingMailNotificationIntegrationTest {
     }
 
     @Test
-    void smtpFailureIsIsolatedFromSuccessfulBankingResponses() throws Exception {
+    void mailDeliveryFailureIsIsolatedFromSuccessfulBankingResponses() throws Exception {
         AtomicInteger attempts = new AtomicInteger();
         doAnswer(invocation -> {
             attempts.incrementAndGet();
-            throw new MailDeliveryException("SMTP unavailable");
+            throw new MailDeliveryException("Mail provider unavailable");
         }).when(mailService).send(any(MailMessage.class));
 
         JsonNode session = postJson("/api/auth/session", "{}", 200);

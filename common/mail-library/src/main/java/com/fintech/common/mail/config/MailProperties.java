@@ -6,7 +6,7 @@ import org.springframework.util.StringUtils;
 
 /**
  * Configuration properties for the shared mail library ('common.mail').
- * SMTP transport settings continue to use Spring Boot's standard 'spring.mail.*' properties.
+ * SMTP fallback transport settings continue to use Spring Boot's standard 'spring.mail.*' properties.
  */
 @ConfigurationProperties(prefix = "common.mail")
 public record MailProperties(

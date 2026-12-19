@@ -19,9 +19,7 @@ services:
         sync: false
       - key: GRAFANA_OTLP_AUTH_HEADER
         sync: false
-      - key: SPRING_MAIL_HOST
-        sync: false
       - key: SPRING_MAIL_USERNAME
         sync: false
-      - key: SPRING_MAIL_PASSWORD
+      - key: BREVO_API_KEY
         sync: false

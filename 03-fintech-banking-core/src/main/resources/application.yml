@@ -29,10 +29,12 @@ spring:
         format_sql: true
 
   # SMTP is auto-configured only when SPRING_MAIL_HOST is supplied by the environment.
-  # The shared mail starter builds MailService from spring.mail.* + common.mail.* defaults.
-  # spring.mail.username is the sender address.
+  # Render Free blocks outbound SMTP ports; setting BREVO_API_KEY selects Brevo's
+  # HTTPS transactional email API (/v3/smtp/email) on port 443 instead.
+  # In both transports spring.mail.username is the sender (From) address.
   mail:
     port: ${SPRING_MAIL_PORT:587}
+    username: ${SPRING_MAIL_USERNAME:}
     properties:
       mail:
         smtp:
@@ -56,6 +58,9 @@ common:
       - BANKING_USER
   mail:
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
+    brevo:
+      api-key: ${BREVO_API_KEY:}
+      sender-name: ${BREVO_SENDER_NAME:Fintech Banking}
 
 management:
   metrics:

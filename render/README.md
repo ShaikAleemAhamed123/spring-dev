@@ -104,9 +104,10 @@ before discovering services.
   name/plan/health check/image definition/groups) still require a Render
   Blueprint sync for the affected `render/generated-blueprints/<env>/<service>.yaml`.
 - **Missing/empty secrets** are skipped with a warning; they never overwrite an
-  existing Render value with an empty string. Optional banking SMTP secrets
-  (`SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`) and
-  observability secrets can be omitted per environment.
+  existing Render value with an empty string. Optional banking mail secrets
+  (`BREVO_API_KEY`, `SPRING_MAIL_USERNAME`), optional SMTP fallback
+  (`SPRING_MAIL_HOST`, `SPRING_MAIL_PASSWORD`), and observability secrets can be
+  omitted per environment.
 
 ## First-time environment launch runbook
 
@@ -124,12 +125,14 @@ matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope
   `resolve_render_perf_urls.rb`).
 - Optional observability: `GRAFANA_OTLP_ENDPOINT`,
   `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`.
-- Optional `03-fintech-banking-core` SMTP in `dev` / `uat` / `prd`:
-  `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`.
-  For Gmail use `smtp.gmail.com`, the Gmail address as
-  `SPRING_MAIL_USERNAME` (also the `From` address), and a Google app password
-  as `SPRING_MAIL_PASSWORD`. Port defaults to `587`. There is no `MAIL_FROM`
-  variable.
+- `03-fintech-banking-core` email in `dev` / `uat` / `prd`: `BREVO_API_KEY`
+  (Brevo transactional API key) and `SPRING_MAIL_USERNAME` (a sender email
+  verified in Brevo; also the `From` address). Render Free blocks outbound SMTP
+  ports `25`, `465`, and `587`, so `BREVO_API_KEY` selects Brevo's HTTPS API
+  (`POST https://api.brevo.com/v3/smtp/email` on port `443`).
+  `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (default `587`), and
+  `SPRING_MAIL_PASSWORD` remain optional SMTP fallback settings for local or
+  paid plans. There is no `MAIL_FROM` variable.
 - Optional `perf` remote k6 authentication: `PERF_BEARER_TOKEN` (also synced to
   Render `perf` backends; if omitted on both sides they use the
   `test-perf-token` default).
@@ -214,7 +217,7 @@ GitHub Secrets onto the Render service's runtime env vars, then skips the deploy
 trigger. Empty/missing secrets are skipped and never overwrite existing values;
 an unmapped declared secret logs a warning. Re-run this whenever a GitHub Secret
 changes because GitHub does not trigger workflows on secret updates. For the
-banking services run it for `03-fintech-banking-core` to sync SMTP/OTLP secrets
+banking services run it for `03-fintech-banking-core` to sync Brevo/OTLP secrets
 and for `banking-ui` to sync `VITE_FARO_COLLECTOR_URL`.
 
 ### 6. Deploy
@@ -249,8 +252,9 @@ tag value that was actually pushed.
 - Confirm Render service env vars include the expected public values and
   non-empty secrets.
 - For `03-fintech-banking-core`, exercise a real Google sign-In/transfer (it has
-  no demo seeder) and confirm a test notification email is sent without SMTP
-  errors in Render logs.
+  no demo seeder) and confirm a test notification email is sent without delivery
+  errors in Render logs (or check `fintech_banking_emails_total{outcome="sent"}`;
+  Render Free blocks SMTP, so use Brevo HTTPS mail).
 - For remote perf testing, run **Performance Tests (k6)** with
   `environment=perf`; it uses the `perf` GitHub Environment `RENDER_API_KEY`
   and `PERF_BEARER_TOKEN` to resolve URLs and authenticate against
@@ -260,7 +264,7 @@ tag value that was actually pushed.
 
 | Environment | Active profile | Service names | Notes |
 | :--- | :--- | :--- | :--- |
-| `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; SMTP secrets optional; Blueprint sync + secret sync required |
+| `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; Brevo HTTPS mail secrets optional; Blueprint sync + secret sync required |
 | `prd` | `prd,auth` | `fintech-banking-core`, `fintech-banking-ui`, `fintech-console-ui`, etc. | Google OIDC; add production UI origins in Google Cloud; no `-prd` suffix |
 | `perf` | `perf,test-auth` | `fintech-banking-core-perf`, `fintech-banking-ui-perf`, etc. | Shared `PERF_BEARER_TOKEN`; remote k6 uses `perf` environment secrets |
 

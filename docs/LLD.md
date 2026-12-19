@@ -87,27 +87,40 @@ Registered via [`META-INF/spring.factories`](../common/observability-library/src
 ### 4.1 Auto-Configuration (`CommonMailAutoConfiguration`)
 Registered in [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../common/mail-library/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports):
 
-- `@AutoConfiguration(after = MailSenderAutoConfiguration.class)`, `@ConditionalOnClass({JavaMailSender.class, MimeMessage.class})`, `@ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)`, `@EnableConfigurationProperties(MailProperties.class)`.
-- Exposes `MailService` (`SmtpMailService`) only when a `JavaMailSender` bean exists (`@ConditionalOnBean(JavaMailSender.class)`) and no custom `MailService` is defined (`@ConditionalOnMissingBean(MailService.class)`).
-- Uses `spring.mail.username` as the `From` sender address; SMTP host/port/credentials/TLS remain standard Spring Boot `spring.mail.*` properties.
+- `@AutoConfiguration(after = MailSenderAutoConfiguration.class)`, `@ConditionalOnClass({JavaMailSender.class, MimeMessage.class, RestClient.class})`, `@ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)`, `@EnableConfigurationProperties({MailProperties.class, BrevoProperties.class})`.
+- Registers `BrevoMailService` as `MailService` when `common.mail.brevo.api-key` is non-blank and no custom `MailService` bean exists (`@ConditionalOnMissingBean(MailService.class)`); needs no `JavaMailSender` or SMTP host. It creates a `RestClient` with the configured connect/read timeouts and uses `spring.mail.username` as sender.
+- Registers `SmtpMailService` as `MailService` only when `common.mail.brevo.api-key` is blank, a `JavaMailSender` bean exists (`@ConditionalOnBean(JavaMailSender.class)`), and no custom `MailService` bean exists.
+- Uses `spring.mail.username` as the `From` sender address for both providers; SMTP host/port/credentials/TLS remain standard Spring Boot `spring.mail.*` properties.
 
-### 4.2 Configuration Properties (`MailProperties`, prefix `common.mail`)
+### 4.2 Configuration Properties (`MailProperties` + `BrevoProperties`)
+
+`common.mail.*` (`MailProperties`):
 
 | Property | Type / Default | Behavior |
 | :--- | :--- | :--- |
-| `common.mail.enabled` | `boolean` (`true`) | Master switch for registering the default `MailService` bean |
+| `common.mail.enabled` | `boolean` (`true`) | Master switch for registering a default `MailService` provider |
 | `common.mail.reply-to` | `String` (`""`) | Default `Reply-To` address; overridable per message |
 | `common.mail.subject-prefix` | `String` (`""`) | Prefix prepended to every message subject |
-| `common.mail.encoding` | `String` (`UTF-8`) | Character encoding applied to message parts |
+| `common.mail.encoding` | `String` (`UTF-8`) | Character encoding applied to SMTP message parts |
+
+`common.mail.brevo.*` (`BrevoProperties`):
+
+| Property | Type / Default | Behavior |
+| :--- | :--- | :--- |
+| `common.mail.brevo.api-key` | `String` (`""`) | Non-blank selects `BrevoMailService`; sent as the `api-key` header and masked in `toString()` |
+| `common.mail.brevo.api-url` | `String` (`https://api.brevo.com/v3/smtp/email`) | Brevo transactional endpoint override |
+| `common.mail.brevo.sender-name` | `String` (`""`) | Optional sender display name included in the Brevo `sender` object |
+| `common.mail.brevo.connect-timeout` | `Duration` (`5s`) | HTTPS connect timeout |
+| `common.mail.brevo.read-timeout` | `Duration` (`10s`) | HTTPS read timeout |
 
 ### 4.3 API, Behavior & Extensibility
-- **`MailService#send(MailMessage)`** ([`MailService.java`](../common/mail-library/src/main/java/com/fintech/common/mail/MailService.java)): extension point for email delivery; default `SmtpMailService` builds a `MimeMessage` with `MimeMessageHelper` and calls `JavaMailSender#send`.
+- **`MailService#send(MailMessage)`** ([`MailService.java`](../common/mail-library/src/main/java/com/fintech/common/mail/MailService.java)): extension point for email delivery. Defaults are `BrevoMailService` (HTTPS JSON `POST` with `api-key`/`content-type`/`accept` headers over port `443`, mapping `sender`, `to`/`cc`/`bcc`, `replyTo`, `subject`, `htmlContent` when HTML is present or `textContent`, base64 `attachment` list, and custom `headers`) and `SmtpMailService` (builds a `MimeMessage` with `MimeMessageHelper` and calls `JavaMailSender#send`).
 - **`MailMessage` builder** ([`MailMessage.java`](../common/mail-library/src/main/java/com/fintech/common/mail/model/MailMessage.java)): immutable payload with `to`, `cc`, `bcc` (at least one recipient required), non-blank `subject`, `text` and/or `html` body, optional per-message `replyTo`, `MailAttachment` list, and custom headers. `MailAttachment` defensively copies content bytes.
-- **Multipart handling:** plain-text-only sends `text/plain`; HTML sends `text/html`; both produce a multipart alternative; any attachment switches the root to `multipart/mixed`.
-- **Failure Contract:** missing sender (`spring.mail.username` blank) or mail build/transport failures throw unchecked `MailDeliveryException` (wrapping `MessagingException`/Spring `MailException`).
-- **Extensibility:** define a custom `MailService` bean to replace `SmtpMailService`; auto-configuration backs off automatically. Sending is synchronous by design so services offload via their bounded executor.
+- **SMTP multipart handling:** plain-text-only sends `text/plain`; HTML sends `text/html`; both produce a multipart alternative; any attachment switches the root to `multipart/mixed`.
+- **Failure Contract:** missing sender (`spring.mail.username` blank), missing Brevo API key (when `BrevoMailService` is invoked without one), Brevo non-2xx responses (status + truncated error body), JSON/transport/`MessagingException`/Spring `MailException` failures throw unchecked `MailDeliveryException`.
+- **Extensibility:** define a custom `MailService` bean to replace the auto-configured provider; auto-configuration backs off automatically. Sending is synchronous by design so services offload via their bounded executor.
 - **Consumer (`03-fintech-banking-core`):** `NotificationService` checks `ObjectProvider<MailService>.getIfAvailable()` before queueing work (returning `notificationQueued`/`welcomeEmailQueued=false` when absent) and delegates to `AsyncMailDispatcher` (`@Async("notificationExecutor")`), which builds immutable `MailMessage` welcome/account/deposit/withdrawal/transfer debit+credit bodies, catches delivery failures, and records `fintech.banking.emails` (`type`, `outcome`). `01`/`02` do not depend on `mail-library`.
-- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, custom-bean back-off, username sender), `SmtpMailServiceTest` (plain/HTML/attachment MIME assembly, sender resolution, failure wrapping), and `MailMessageTest` (validation, immutability).
+- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, Brevo-vs-SMTP precedence, disabled mode, custom-bean back-off), `BrevoMailServiceTest` (payload mapping, API key header, HTML preference, base64 attachments, headers, error wrapping, sender/api-key validation), `SmtpMailServiceTest` (plain/HTML/attachment MIME assembly, sender resolution, failure wrapping), and `MailMessageTest` (validation, immutability).
 
 ---
 
@@ -290,6 +303,6 @@ sequenceDiagram
 | [`maven-ci.yml`](../.github/workflows/maven-ci.yml) | `workflow_call` / dispatch | Temurin Java 21 + Maven cache; runs `mvn -B -pl <service> -am clean test` for root reactor modules. |
 | [`node-ci.yml`](../.github/workflows/node-ci.yml) | `workflow_call` / dispatch | Node 22 + npm cache; runs `npm ci` + existing `lint`, `test`, `build` scripts. |
 | [`docker-ghcr.yml`](../.github/workflows/docker-ghcr.yml) | `workflow_call` / dispatch | Builds `<service>/Dockerfile` (context `.`) and pushes `ghcr.io/<owner>/<repo>/<basename(service)>:<sha>` and `:<tag>`. |
-| [`render-deploy.yml`](../.github/workflows/render-deploy.yml) | `workflow_call` / dispatch | Uses `render/deploy.rb` subcommands as separate steps: resolves a single-service Blueprint at `render/generated-blueprints/<env>/<service>.yaml` (or by matching Render service name), finds the service ID in Render API v1, merges public `value:` env vars + non-empty mapped `SYNC_SECRET_*` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, `PERF_BEARER_TOKEN`, `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`), and triggers `POST /services/{id}/deploys` unless `deploy=false` (manual env-secret sync mode). |
+| [`render-deploy.yml`](../.github/workflows/render-deploy.yml) | `workflow_call` / dispatch | Uses `render/deploy.rb` subcommands as separate steps: resolves a single-service Blueprint at `render/generated-blueprints/<env>/<service>.yaml` (or by matching Render service name), finds the service ID in Render API v1, merges public `value:` env vars + non-empty mapped `SYNC_SECRET_*` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, `PERF_BEARER_TOKEN`, `BREVO_API_KEY`, `SPRING_MAIL_USERNAME`, plus optional SMTP fallback `SPRING_MAIL_HOST`, `SPRING_MAIL_PASSWORD`), and triggers `POST /services/{id}/deploys` unless `deploy=false` (manual env-secret sync mode). |
 | [`main.yml`](../.github/workflows/main.yml) | `workflow_dispatch` | Supports `service=all` or comma-separated folder names (e.g. `03-fintech-banking-core,banking-ui`) for one environment; validates Blueprints, coordinates `discover` (from `render/values/<env>/`) -> `maven-ci` / `node-ci` -> `docker-ghcr` (`:<env>`) -> parallel `render-deploy` per selected service (`deploy=true`), or promotes an existing `image-tag`. |
 | [`perf-test.yml`](../.github/workflows/perf-test.yml) | `workflow_call` / dispatch | Discovers `perf-tests/services/*.js` and selected UI folders (`package.json`); `local` builds JARs + previews selected Vite UIs (`fintech-ui:5173`, `banking-ui:5174`) and runs `k6`; `perf` looks up Render external URLs via `RENDER_API_KEY` + per-service `render/generated-blueprints/perf/<service>.yaml`. |
