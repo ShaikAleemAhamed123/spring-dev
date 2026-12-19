@@ -1,0 +1,20 @@
+# DO NOT EDIT BY HAND - generated from render/values/perf/fintech-ui.yaml by `ruby render/render.rb`.
+services:
+  - type: web
+    name: fintech-console-ui-perf
+    runtime: image
+    plan: free
+    image:
+      url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:perf
+    healthCheckPath: /
+    envVars:
+      - key: VITE_EXPENSE_API_BASE_URL
+        value: "https://fintech-expense-tracker-perf.onrender.com"
+      - key: VITE_WALLET_API_BASE_URL
+        value: "https://fintech-wallet-engine-perf.onrender.com"
+      - key: VITE_FARO_APP_NAME
+        value: "fintech-console-ui"
+      - key: VITE_FARO_ENV
+        value: "perf"
+      - key: VITE_FARO_COLLECTOR_URL
+        sync: false

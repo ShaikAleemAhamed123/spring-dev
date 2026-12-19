@@ -249,14 +249,13 @@ jobs:
             api_key = ENV["RENDER_API_KEY"].to_s.strip
             token = ENV["PERF_BEARER_TOKEN"].to_s.strip
 
-            blueprint = File.exist?("render-perf.yaml") ? (YAML.load_file("render-perf.yaml") || {}) : {}
-            bp_services = Array(blueprint["services"])
-
             failed_services = []
             services.each do |svc|
               base_url = override
               if base_url.empty? && !api_key.empty?
-                cfg = bp_services.find { |s| s.dig("image", "url").to_s.split(":").first.end_with?("/#{svc.downcase}") }
+                blueprint_path = "render/generated-blueprints/perf/#{svc}.yaml"
+                blueprint = File.exist?(blueprint_path) ? (YAML.load_file(blueprint_path) || {}) : {}
+                cfg = Array(blueprint["services"]).first
                 if cfg
                   uri = URI("https://api.render.com/v1/services?name=#{URI.encode_www_form_component(cfg["name"])}&limit=20")
                   req = Net::HTTP::Get.new(uri)

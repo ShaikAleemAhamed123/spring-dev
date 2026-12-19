@@ -7,7 +7,7 @@ The **Fintech Financial Platform** (`com.fintech:fintech-platform`) is a multi-m
 - **Shared cross-cutting starters** (`common/authentication-library`, `common/observability-library`, `common/mail-library`) guarantee uniform security, `ProblemDetail` error contracts, OpenTelemetry context propagation, Prometheus/OTLP telemetry, structured logging, and configurable SMTP email delivery for services that opt in.
 - **Three runnable services** illustrate the architectural progression from a baseline CRUD service ([`01-junior-expense-tracker`](../01-junior-expense-tracker)) to a high-concurrency, bounded-resource engine ([`02-mid-sde2-fintech-wallet`](../02-mid-sde2-fintech-wallet) — the canonical template for new services) and a real-world-style retail banking core ([`03-fintech-banking-core`](../03-fintech-banking-core) — Google onboarding, accounts/balances/ledger, idempotent money movement, audit trails, and async mail notifications).
 - **Two specialized web consoles** ([`fintech-ui`](../fintech-ui) for 01/02 and [`banking-ui`](../banking-ui) for 03) integrate with the backends via runtime-injected environment configuration, Google Identity Services (or test Bearer tokens), and Grafana Faro Real User Monitoring (RUM).
-- **Automated quality, container, deployment, and k6 performance pipelines** auto-discover new modules from repository structure and Blueprint conventions.
+- **Automated quality, container, deployment, and k6 performance pipelines** auto-discover new modules from repository structure and GitOps values/per-service Blueprint conventions.
 
 ---
 
@@ -96,8 +96,8 @@ Every backend service pulls `common/authentication-library`, which enforces at s
 Standard combinations via `SPRING_PROFILES_ACTIVE`:
 - **Local developer run:** `local,no-auth` or `local,test-auth`
 - **Local CI performance suite (`perf-local`):** `local,test-auth`
-- **Render Performance (`render-perf.yaml`):** `perf,test-auth` — deliberately uses `test-auth` so k6 runs authorized requests without interactive Google OAuth flows. `02` mints distinct `perf-<8hex>@fintech.local` principals; `03` pins a stable `default-principal` (`perf-banker@fintech.local`) so signup/session and account/transfer flows work across requests.
-- **Render Dev / UAT / Production (`render-{dev,uat,prd}.yaml`):** `dev,auth`, `uat,auth`, `prd,auth` — real Google OIDC ID tokens (`RS256` JWKS verification + `email_verified` check)
+- **Render Performance (`render/values/perf/*.yaml` -> `render/generated-blueprints/perf/*.yaml`):** `perf,test-auth` — deliberately uses `test-auth` so k6 runs authorized requests without interactive Google OAuth flows. `02` mints distinct `perf-<8hex>@fintech.local` principals; `03` pins a stable `default-principal` (`perf-banker@fintech.local`) so signup/session and account/transfer flows work across requests.
+- **Render Dev / UAT / Production (`render/values/{dev,uat,prd}/*.yaml` -> per-service Blueprints):** `dev,auth`, `uat,auth`, `prd,auth` — real Google OIDC ID tokens (`RS256` JWKS verification + `email_verified` check)
 
 ### 3.2 Shared Security & Error Contract
 
@@ -146,7 +146,7 @@ Render deploys each environment from the **same immutable container image tag pe
    - `banking-ui`: `VITE_BANKING_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_COLLECTOR_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_ENV`.
 2. Each UI's `nginx.conf` serves `/env-config.js` with `Cache-Control: no-store, no-cache, must-revalidate` so browsers never cache stale API origins across deployments.
 3. `index.html` loads `/env-config.js` synchronously before the React entrypoint, and `runtimeConfig.ts` reads `window.__APP_CONFIG__` first, falling back to Vite's `import.meta.env` for local `npm run dev`.
-4. In `perf` (`render-perf.yaml`), `VITE_GOOGLE_CLIENT_ID` is intentionally omitted for both UIs so `AuthControls.tsx` presents a manual Bearer token field instead of Google Sign-In.
+4. In `perf` (`render/values/perf/fintech-ui.yaml` and `render/values/perf/banking-ui.yaml`), `VITE_GOOGLE_CLIENT_ID` is intentionally omitted for both UIs so `AuthControls.tsx` presents a manual Bearer token field instead of Google Sign-In.
 
 ---
 
@@ -162,7 +162,7 @@ flowchart TD
 
     Manual["Manual Dispatch: main.yml\n(env, service, push-images, deploy, image-tag)"] --> CI["maven-ci + node-ci"]
     CI --> BuildPush["docker-ghcr.yml\nPush :<sha> and :<env> to GHCR"]
-    BuildPush --> Deploy["render-deploy.yml\nSync Blueprint values + GH Secrets -> Render API Deploy"]
+    BuildPush --> Deploy["render-deploy.yml\nSync per-service Blueprint values + GH Secrets -> Render API Deploy"]
 
     PerfTrigger["Manual / Workflow Call: perf-test.yml"] --> EnvChoice{"environment?"}
     EnvChoice -- "local" --> PerfLocal["Perf Local:\nBuild JARs + Vite UIs on runner -> k6 suites"]
@@ -173,15 +173,15 @@ flowchart TD
 
 ### Environments Matrix
 
-| Environment | Blueprint File | Backend Profile | Auth Mode | Target Infra |
+| Environment | Values -> per-service Blueprints | Backend Profile | Auth Mode | Target Infra |
 | :--- | :--- | :--- | :--- | :--- |
 | `local` | Local run / `perf-local` CI | `local,no-auth` or `local,test-auth` | Disabled or test Bearer | Localhost / GH Runner (`H2` mem + optional local Prometheus/Grafana) |
-| `dev` | [`render-dev.yaml`](../render-dev.yaml) | `dev,auth` | Google OIDC | Render Free Tier (`*-dev.onrender.com`) + Grafana Cloud |
-| `perf` | [`render-perf.yaml`](../render-perf.yaml) | `perf,test-auth` | Shared Bearer (`PERF_BEARER_TOKEN`) | Render Free Tier (`*-perf.onrender.com`) + Grafana Cloud |
-| `uat` | [`render-uat.yaml`](../render-uat.yaml) | `uat,auth` | Google OIDC | Render Free Tier (`*-uat.onrender.com`) + Grafana Cloud |
-| `prd` | [`render-prd.yaml`](../render-prd.yaml) | `prd,auth` | Google OIDC | Render Free Tier (`fintech-*.onrender.com`) + Grafana Cloud |
+| `dev` | `render/values/dev/<service>.yaml` -> `render/generated-blueprints/dev/<service>.yaml` | `dev,auth` | Google OIDC | Render Free Tier (`*-dev.onrender.com`) + Grafana Cloud |
+| `perf` | `render/values/perf/<service>.yaml` -> `render/generated-blueprints/perf/<service>.yaml` | `perf,test-auth` | Shared Bearer (`PERF_BEARER_TOKEN`) | Render Free Tier (`*-perf.onrender.com`) + Grafana Cloud |
+| `uat` | `render/values/uat/<service>.yaml` -> `render/generated-blueprints/uat/<service>.yaml` | `uat,auth` | Google OIDC | Render Free Tier (`*-uat.onrender.com`) + Grafana Cloud |
+| `prd` | `render/values/prd/<service>.yaml` -> `render/generated-blueprints/prd/<service>.yaml` | `prd,auth` | Google OIDC | Render Free Tier (`fintech-*.onrender.com`) + Grafana Cloud |
 
-`render-{dev,uat,prd}.yaml` additionally declare optional `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` (`sync: false`) on `03-fintech-banking-core`, synced from GitHub Secrets through `render-deploy.yml`; when unset, SMTP auto-configuration stays off and banking APIs return `notificationQueued: false`. `banking-ui` is wired to its backend via `VITE_BANKING_API_BASE_URL` using Render `fromService` URL injection in all four blueprints.
+All public env vars live in `render/values/<env>/<service>.yaml` (`publicEnvVars`) and are rendered into one-service-per-Blueprint YAML under `render/generated-blueprints/<env>/<service>.yaml`; because Render `fromService` cannot cross Blueprint boundaries, UI API URLs are explicit public values (e.g. `https://fintech-banking-core-dev.onrender.com`). `render/values/{dev,uat,prd}/03-fintech-banking-core.yaml` additionally declares optional `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, and `SPRING_MAIL_PASSWORD` (`secretEnvVars` -> `sync: false`), synced from GitHub Secrets through `render-deploy.yml`; when unset, SMTP auto-configuration stays off and banking APIs return `notificationQueued: false`. `ruby render/render.rb check` enforces values/blueprint parity and explicit `SYNC_SECRET_*` mappings in PR Checks and before `main.yml` deploy. `main.yml` accepts comma-separated service folders (or `all`) so multiple services can be deployed in one environment in one dispatch.
 
 ---
 
@@ -190,4 +190,4 @@ flowchart TD
 1. **In-Memory H2 Persistence:** All three current services use embedded H2 (`DB_CLOSE_DELAY=-1`), so state resets whenever a Render free instance restarts or scales to zero. Production multi-replica deployments require swapping the JDBC driver/dialect to a managed external database (e.g., PostgreSQL + Flyway/Liquibase migrations).
 2. **Render Free Tier Cold Starts & Quotas:** Free Render containers sleep after inactivity (cold boots of `12s`–`90s+`) and share monthly workspace free-instance hours; `perf-tests/run.sh` pre-warms targets (`curl` up to `180s` / `95s` per attempt) before k6 runs, and `config.js` caps `perf` `load`/`stress` arrival rates (`maxVUs <= 15`).
 3. **Standalone Runner Assumptions for `perf-local`:** GitHub Actions `perf-local` runs only standalone H2 JARs on the runner; once services adopt external brokers/databases or call downstream microservices, `perf-local` will need Testcontainers/Docker Compose services and WireMock stubs (while full integrated `perf` runs may require a self-hosted runner inside a private VPC).
-4. **Module Discovery Coupling:** CI/CD, Docker builds, Blueprint resolution, and k6 scripts assume **one consistent folder basename** across root `pom.xml`, GHCR (`ghcr.io/<owner>/<repo>/<folder>:<env>`), `render-<env>.yaml` (`image.url`), and `perf-tests/services/<folder>.js`.
+4. **Module Discovery Coupling:** CI/CD, Docker builds, Blueprint resolution, and k6 scripts assume **one consistent folder basename** across root `pom.xml`, GHCR (`ghcr.io/<owner>/<repo>/<folder>:<env>`), `render/values/<env>/<folder>.yaml` / `render/generated-blueprints/<env>/<folder>.yaml` (`image.url`), and `perf-tests/services/<folder>.js`.

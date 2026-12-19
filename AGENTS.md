@@ -19,8 +19,8 @@ Use this guide alongside [High-Level Design (`docs/HLD.md`)](docs/HLD.md) and [L
 | [`banking-ui`](banking-ui) | React 19 + TypeScript + Vite 8 + shadcn/ui (`:5174`) | Console for `03`. Same stack/patterns as `fintech-ui`; proxies `/banking-api` to `:8083`. |
 | [`observability`](observability) | Local Prometheus (`:9090`) + Grafana (`:3000`) Compose + 4 dashboards | Shared platform dashboards (`platform-jvm`, `platform-apm`, `platform-infrastructure`) + `fintech-business`. |
 | [`perf-tests`](perf-tests) | Grafana k6 framework + `run.sh` + `perf_helper.py` | Reusable HTTP/config/threshold library, curl pre-warmup, highlighted HTML & GitHub summary reporting. |
-| [`render-*.yaml`](render-prd.yaml) | Per-env Render Blueprints (`dev`, `perf`, `uat`, `prd`) | Used by `main.yml`, `render-deploy.yml`, and `perf-test.yml`. |
-| [`.github/workflows`](.github/workflows) | Dynamic CI/CD, GHCR Docker, Render deploy, and k6 workflows | Auto-discovers modules via root `pom.xml`, `*/package.json`, `render-<env>.yaml`, and `perf-tests/services/*.js`. |
+| [`render/`](render/README.md) | GitOps Render config: `values/<env>/<service>.yaml` (source of truth), generated `generated-blueprints/<env>/<service>.yaml` (one service per Blueprint), and `render.rb` | Public env vars live in values files; `secretEnvVars` render as `sync: false` and map to `SYNC_SECRET_*` in `render-deploy.yml`. Used by `main.yml`, `render-deploy.yml`, `pr-checks.yml`, and `perf-test.yml`. |
+| [`.github/workflows`](.github/workflows) | Dynamic CI/CD, GHCR Docker, Render deploy, and k6 workflows | Auto-discovers modules via root `pom.xml`, `*/package.json`, `render/values/<env>/`, generated per-service Blueprints, and `perf-tests/services/*.js`. |
 
 ---
 
@@ -33,8 +33,9 @@ Use this guide alongside [High-Level Design (`docs/HLD.md`)](docs/HLD.md) and [L
    - Depend on `com.fintech.common:authentication-library` and `com.fintech.common:observability-library` without specifying `<version>` (managed by root `pom.xml`).
    - Use `MetricsRecorder` for domain counters/timers/distribution summaries; never hardcode an `environment` metric tag or `OBSERVABILITY_ENV`.
    - Send email through `com.fintech.common:mail-library` (`MailService` + immutable `MailMessage`; `spring.mail.*` transport + `common.mail.*` defaults), never direct `JavaMailSender` wiring. Keep sends synchronous and dispatch from a bounded executor; define a custom `MailService` bean to override. `01`/`02` stay mail-free; `03-fintech-banking-core` is the reference consumer.
-3. **Preserve 1:1 naming across Folder Name, Maven `<module>`, GHCR Image, and k6 Script.**
-   - A service in folder `03-<name>` **must** publish its image as `ghcr.io/shaikaleemahamed123/spring-dev/03-<name>:<env>` in `render-<env>.yaml` and name its perf script `perf-tests/services/03-<name>.js`. `main.yml`, `render-deploy.yml`, `docker-ghcr.yml`, and `perf-test.yml` all correlate folders using that exact basename.
+3. **Preserve 1:1 naming across Folder Name, Maven `<module>`, GHCR Image, Render values/Blueprint, and k6 Script.**
+   - A service in folder `03-<name>` **must** publish its image as `ghcr.io/shaikaleemahamed123/spring-dev/03-<name>:<env>` in `render/values/<env>/03-<name>.yaml`, generate `render/generated-blueprints/<env>/03-<name>.yaml` (one service per Blueprint), and name its perf script `perf-tests/services/03-<name>.js`. `main.yml`, `render-deploy.yml`, `docker-ghcr.yml`, and `perf-test.yml` all correlate folders using that exact basename.
+   - `render/values/` is the GitOps source of truth; never hand-edit generated `render/generated-blueprints/`. Keep public env vars in `publicEnvVars` and secret declarations in `secretEnvVars`; run `ruby render/render.rb` after edits and `ruby render/render.rb check` in CI.
 4. **Keep EVERY backend `Dockerfile` synced with root `pom.xml` `<modules>`.**
    - Backend Dockerfiles build from repo root (`.`) using `mvn -B -pl <service> -am package -DskipTests`. Maven validates every `<module>` listed in root `pom.xml`, so whenever you add a new module `<dir>` to `pom.xml`, you **must** add `COPY <dir>/pom.xml <dir>/pom.xml` to existing backend Dockerfiles (`01-junior-expense-tracker/Dockerfile`, `02-mid-sde2-fintech-wallet/Dockerfile`, etc.) as well as the new service's `Dockerfile`.
 5. **Follow `02-mid-sde2-fintech-wallet` JPA, Concurrency, and Error Standards.**
@@ -77,12 +78,13 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
 5. **Dockerfiles**
    - Add `03-<service>/Dockerfile` matching [`02-mid-sde2-fintech-wallet/Dockerfile`](02-mid-sde2-fintech-wallet/Dockerfile) (repo root `.` context, non-root `app` user, `mvn -B -pl 03-<service> -am package -DskipTests`).
    - Add `COPY 03-<service>/pom.xml 03-<service>/pom.xml` to [`01-junior-expense-tracker/Dockerfile`](01-junior-expense-tracker/Dockerfile) and [`02-mid-sde2-fintech-wallet/Dockerfile`](02-mid-sde2-fintech-wallet/Dockerfile), and copy all `common/*/pom.xml` + `common/*/src` starters used by the reactor.
-6. **Render Blueprints & Secrets (`render-{dev,perf,uat,prd}.yaml`)**
-   - Add a `runtime: image` `type: web` service to all four Render Blueprints:
-     - `image.url`: `ghcr.io/shaikaleemahamed123/spring-dev/03-<service>:<env>`
+6. **Render GitOps Values, Blueprints & Secrets (`render/`)**
+   - Add `render/values/<env>/03-<service>.yaml` for `dev`, `perf`, `uat`, and `prd` with:
+     - `image`: `ghcr.io/shaikaleemahamed123/spring-dev/03-<service>:<env>`
      - `healthCheckPath`: `/api/health` (or `/actuator/health`)
-     - `envVars`: `- fromGroup: fintech-backend-<env>`, plus `GRAFANA_OTLP_ENDPOINT` & `GRAFANA_OTLP_AUTH_HEADER` (`sync: false`).
-   - If introducing any **new** `sync: false` secret key, map `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}` in [`.github/workflows/render-deploy.yml`](.github/workflows/render-deploy.yml).
+     - `publicEnvVars`: `SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`/`CORS_ALLOWED_ORIGINS` as appropriate; `secretEnvVars`: `GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, etc.
+   - Run `ruby render/render.rb` to generate `render/generated-blueprints/<env>/03-<service>.yaml` (one service per Blueprint) and commit both values and generated Blueprint. See [`render/README.md`](render/README.md).
+   - If introducing any **new** secret key, add it to `secretEnvVars`, map `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}` in [`.github/workflows/render-deploy.yml`](.github/workflows/render-deploy.yml), and store the value in GitHub Secrets (repo or Environment scope). `ruby render/render.rb check` enforces mappings.
 7. **Observability & Local Launch**
    - Add a scrape job in [`observability/prometheus/prometheus.yml`](observability/prometheus/prometheus.yml) targeting `127.0.0.1:<port>/actuator/prometheus`.
    - `platform-jvm.json`, `platform-apm.json`, and `platform-infrastructure.json` auto-discover the new service once running; add a domain dashboard under `observability/grafana/dashboards/` only if introducing a new domain.
@@ -91,7 +93,7 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
    - Add `"03-<service>"` with `healthPath`, `local`, and `perf` URLs to `SERVICE_REGISTRY` in [`perf-tests/common/config.js`](perf-tests/common/config.js).
    - Add `perf-tests/services/03-<service>.js` importing `common/config.js`, `common/http.js`, and `common/thresholds.js` (`standardThresholds`).
 9. **First-Time Cloud Launch Order (after PR merge)**
-   - Run `Monorepo Pipeline` (`main.yml`) with `push-images: true` and `deploy: false` first so `ghcr.io/.../03-<service>:<env>` exists -> set the new GHCR package visibility to **Public** -> sync the `render-<env>.yaml` Blueprint on Render -> deploy normally (`deploy: true`).
+   - Run `Monorepo Pipeline` (`main.yml`) with `push-images: true` and `deploy: false` first so `ghcr.io/.../03-<service>:<env>` exists -> set the new GHCR package visibility to **Public** -> register/sync each per-service `render/generated-blueprints/<env>/03-<service>.yaml` Blueprint on Render (one Blueprint per service/env) -> optionally sync secrets via `render-deploy.yml` dispatch with `deploy=false` -> deploy normally (`deploy: true`), selecting one or more service folders or `all`.
 
 ---
 
@@ -110,7 +112,7 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
 - **Runtime Env Contract:** Any new client env setting (`VITE_*`) must be added to:
   1. [`fintech-ui/docker/40-env-config.sh`](fintech-ui/docker/40-env-config.sh) or [`banking-ui/docker/40-env-config.sh`](banking-ui/docker/40-env-config.sh)
   2. `src/lib/runtimeConfig.ts` (`AppRuntimeConfig`) in the affected UI(s)
-  3. `render-*.yaml` (`fintech-console-ui*` or `fintech-banking-ui*` `envVars:`)
+  3. `render/values/<env>/<ui-service>.yaml` (`publicEnvVars:` or `secretEnvVars:`) and regenerate `render/generated-blueprints/<env>/<ui-service>.yaml` with `ruby render/render.rb`
 - **Proxies & Telemetry:** If adding a new backend route, wire a proxy entry in the relevant `vite.config.ts` (`/expense-api` -> `:8081`, `/wallet-api` -> `:8082` in `fintech-ui`; `/banking-api` -> `:8083` in `banking-ui`) and pass the backend URL into `initTelemetry({ backendUrls: [...] })` in `src/main.tsx` for `traceparent` CORS propagation.
 - **Auth Mode:** Do not require `VITE_GOOGLE_CLIENT_ID` at startup; when empty (`perf` / `test-auth`), `AuthControls.tsx` intentionally falls back to manual Bearer input.
 - **API Client & Tests:** Route requests via `createHttpClient` (`src/api/httpClient.ts`) and display `ApiError` via `ProblemDetailAlert`. Run `npm run lint`, `npm test`, and `npm run perf:budget` (`220 kB` JS / `20 kB` CSS / `320 kB` total assets gzip) in each UI. Tests live in `tests/` (Vitest/jsdom, alias `@tests`, `tests/setup.ts`); `pr-checks.yml` selects changed UI folders and `perf-test.yml` checks the bundle budget for every selected UI.

@@ -1,0 +1,12 @@
+name: fintech-expense-tracker-perf
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/01-junior-expense-tracker:perf
+healthCheckPath: /actuator/health
+publicEnvVars:
+  SPRING_PROFILES_ACTIVE: perf,test-auth
+  CORS_ALLOWED_ORIGINS: https://*.onrender.com
+secretEnvVars:
+  - PERF_BEARER_TOKEN
+  - GRAFANA_OTLP_ENDPOINT
+  - GRAFANA_OTLP_AUTH_HEADER

@@ -187,9 +187,18 @@ jobs:
     with:
       service: ${{ matrix.service }}
 
+  render-validate:
+    name: Render Blueprints
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate values and rendered Render blueprints
+        run: ruby render/render.rb check
+
   pr-gate:
     name: PR Checks
-    needs: [detect, maven-ci, node-ci]
+    needs: [detect, maven-ci, node-ci, render-validate]
     if: always()
     runs-on: ubuntu-latest
     steps:
@@ -198,6 +207,7 @@ jobs:
           DETECT_RESULT: ${{ needs.detect.result }}
           MAVEN_RESULT: ${{ needs.maven-ci.result }}
           NODE_RESULT: ${{ needs.node-ci.result }}
+          RENDER_RESULT: ${{ needs.render-validate.result }}
           HAS_MAVEN: ${{ needs.detect.outputs.has_maven }}
           HAS_NODE: ${{ needs.detect.outputs.has_node }}
           MAVEN_SERVICES: ${{ needs.detect.outputs.maven_services }}
@@ -206,8 +216,13 @@ jobs:
           echo "detect=$DETECT_RESULT"
           echo "maven-ci=$MAVEN_RESULT (has_maven=$HAS_MAVEN, services=$MAVEN_SERVICES)"
           echo "node-ci=$NODE_RESULT (has_node=$HAS_NODE, services=$NODE_SERVICES)"
+          echo "render-validate=$RENDER_RESULT"
           if [ "$DETECT_RESULT" != "success" ]; then
             echo "::error::Change detection failed ($DETECT_RESULT)"
+            exit 1
+          fi
+          if [ "$RENDER_RESULT" != "success" ]; then
+            echo "::error::Render blueprint validation failed ($RENDER_RESULT)"
             exit 1
           fi
           if [ "$HAS_MAVEN" = "true" ] && [ "$MAVEN_RESULT" != "success" ]; then
