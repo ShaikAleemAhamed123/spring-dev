@@ -71,6 +71,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python3 -m pip install --quiet -r requirements.txt
+
       - name: Check Render API credentials
         id: credentials
         env:
@@ -92,7 +100,7 @@ jobs:
           INPUT_SERVICE: ${{ inputs.service }}
           TARGET_ENV: ${{ inputs.environment }}
           BLUEPRINT_PATH_OVERRIDE: ${{ inputs.blueprint }}
-        run: ruby render/deploy.rb resolve-target
+        run: python3 render/deploy.py resolve-target
 
       - name: Resolve Render service ID
         id: service
@@ -102,7 +110,7 @@ jobs:
           TARGET_ENV: ${{ inputs.environment }}
           BLUEPRINT_PATH: ${{ steps.target.outputs.blueprint_path }}
           SERVICE_NAME: ${{ steps.target.outputs.service_name }}
-        run: ruby render/deploy.rb resolve-service-id
+        run: python3 render/deploy.py resolve-service-id
 
       - name: Sync Render environment variables and secrets
         if: steps.credentials.outputs.enabled == 'true'
@@ -121,7 +129,7 @@ jobs:
           SERVICE_NAME: ${{ steps.target.outputs.service_name }}
           SERVICE_ID: ${{ steps.service.outputs.service_id }}
           SECRET_KEYS: ${{ inputs.secret-keys }}
-        run: ruby render/deploy.rb sync-env
+        run: python3 render/deploy.py sync-env
 
       - name: Trigger Render deployment
         if: steps.credentials.outputs.enabled == 'true'
@@ -133,4 +141,4 @@ jobs:
           TARGET_ENV: ${{ inputs.environment }}
           IMAGE_TAG: ${{ inputs.image-tag }}
           DEPLOY: ${{ inputs.deploy }}
-        run: ruby render/deploy.rb trigger-deploy
+        run: python3 render/deploy.py trigger-deploy

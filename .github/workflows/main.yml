@@ -50,14 +50,22 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python3 -m pip install --quiet -r requirements.txt
+
       - name: Validate Render blueprints
-        run: ruby render/render.rb check
+        run: python3 render/render.py check
 
       - id: scan
         env:
           TARGET_SERVICE: ${{ inputs.service }}
           TARGET_ENV: ${{ inputs.environment }}
-        run: ruby .github/scripts/discover_projects.rb
+        run: python3 .github/scripts/discover_projects.py
 
   maven-ci:
     needs: discover
