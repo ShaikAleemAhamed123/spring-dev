@@ -105,9 +105,9 @@ before discovering services.
   Blueprint sync for the affected `render/generated-blueprints/<env>/<service>.yaml`.
 - **Missing/empty secrets** are skipped with a warning; they never overwrite an
   existing Render value with an empty string. Optional banking mail secrets
-  (`BREVO_API_KEY`, `SPRING_MAIL_USERNAME`), optional SMTP fallback
-  (`SPRING_MAIL_HOST`, `SPRING_MAIL_PASSWORD`), and observability secrets can be
-  omitted per environment.
+  (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and sender
+  `SPRING_MAIL_USERNAME`) and observability secrets can be omitted per
+  environment.
 
 ## First-time environment launch runbook
 
@@ -125,18 +125,12 @@ matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope
   `resolve_render_perf_urls.rb`).
 - Optional observability: `GRAFANA_OTLP_ENDPOINT`,
   `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`.
-- `03-fintech-banking-core` email in `dev` / `uat` / `prd`: `BREVO_API_KEY`
-  (Brevo transactional API key) and `SPRING_MAIL_USERNAME` (a sender email
-  verified in Brevo; also the `From` address). Render Free blocks outbound SMTP
-  ports `25`, `465`, and `587`, so `BREVO_API_KEY` selects Brevo's HTTPS API
-  (`POST https://api.brevo.com/v3/smtp/email` on port `443`).
-  `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT` (default `587`), and
-  `SPRING_MAIL_PASSWORD` remain optional SMTP fallback settings for local or
-  paid plans. There is no `MAIL_FROM` variable. Use a Brevo **API** key
-  (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`); the HTTPS API rejects SMTP
-  keys with HTTP `401`. See
-  [Email deliverability follow-up](#email-deliverability-follow-up-custom-sender-domain)
-  for custom-domain DKIM/DMARC setup.
+- `03-fintech-banking-core` email in `dev` / `uat` / `prd`: `GMAIL_CLIENT_ID`,
+  `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `SPRING_MAIL_USERNAME`
+  (the sending Gmail address). Render Free blocks outbound SMTP ports `25`,
+  `465`, and `587`, so the service sends through the Gmail API over HTTPS port
+  `443` using a Personal-mode Google OAuth client. See
+  [Gmail API mail delivery](#gmail-api-mail-delivery-personal-mode-sender-project).
 - Optional `perf` remote k6 authentication: `PERF_BEARER_TOKEN` (also synced to
   Render `perf` backends; if omitted on both sides they use the
   `test-perf-token` default).
@@ -221,7 +215,7 @@ GitHub Secrets onto the Render service's runtime env vars, then skips the deploy
 trigger. Empty/missing secrets are skipped and never overwrite existing values;
 an unmapped declared secret logs a warning. Re-run this whenever a GitHub Secret
 changes because GitHub does not trigger workflows on secret updates. For the
-banking services run it for `03-fintech-banking-core` to sync Brevo/OTLP secrets
+banking services run it for `03-fintech-banking-core` to sync Gmail/OTLP secrets
 and for `banking-ui` to sync `VITE_FARO_COLLECTOR_URL`.
 
 ### 6. Deploy
@@ -258,52 +252,100 @@ tag value that was actually pushed.
 - For `03-fintech-banking-core`, exercise a real Google sign-In/transfer (it has
   no demo seeder) and confirm a test notification email is sent without delivery
   errors in Render logs (or check `fintech_banking_emails_total{outcome="sent"}`;
-  Render Free blocks SMTP, so use Brevo HTTPS mail).
+  Render Free blocks SMTP, so use the Gmail API HTTPS path).
 - For remote perf testing, run **Performance Tests (k6)** with
   `environment=perf`; it uses the `perf` GitHub Environment `RENDER_API_KEY`
   and `PERF_BEARER_TOKEN` to resolve URLs and authenticate against
   `perf,test-auth` backends.
 
-### Email deliverability follow-up (custom sender domain)
+### Gmail API mail delivery (Personal mode sender project)
 
-Brevo's HTTPS API solves Render Free's blocked outbound SMTP ports, but not
-inbox placement. Observed in `prd` on 2026-12-19: a welcome email from a
-verified Gmail sender was accepted by Brevo
-(`fintech_banking_emails_total{outcome="sent",type="welcome"}`) and landed in
-Gmail **spam**. Gmail, Yahoo, and Microsoft require aligned DKIM + DMARC for
-senders; a consumer-domain `From` address (e.g. `@gmail.com`) cannot satisfy
-those checks because you do not control that domain's DNS/DKIM keys.
+Render Free blocks outbound SMTP ports `25`, `465`, and `587`. Banking
+notifications therefore use the Gmail API over HTTPS port `443`:
 
-To fix deliverability later (no application code or Render Blueprint change
-needed; sender comes from `SPRING_MAIL_USERNAME`):
+- `03-fintech-banking-core` auto-configures `GmailApiMailService` only when
+  `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` are all
+  present.
+- The service exchanges the stored refresh token at
+  `https://oauth2.googleapis.com/token` for a cached short-lived access token,
+  then posts a base64url-encoded MIME message to
+  `https://gmail.googleapis.com/gmail/v1/users/me/messages/send`.
+- The OAuth scope is only `https://www.googleapis.com/auth/gmail.send`; the
+  refresh token needs no mailbox-read permission.
+- `SPRING_MAIL_USERNAME` remains the sender Gmail address env var (bound to
+  `common.mail.gmail.sender` in `application.yml`). The name is retained for
+  secret compatibility even though there is no SMTP configuration or code.
 
-1. In Brevo -> **Senders, Domains & Dedicated IPs -> Domains**, add an owned
-   sending domain (e.g. `yourdomain.com`).
-2. Publish the exact DNS records Brevo provides at your registrar:
-   domain-verification record, DKIM record(s), and DMARC record (`_dmarc`
-   TXT), plus SPF records if Brevo requires them for your setup.
-3. Wait for DNS propagation, then click **Verify / Authenticate** in Brevo
-   until the domain and sender show as compliant/active.
-4. Add and verify a sender on that domain (e.g.
-   `notifications@yourdomain.com`).
-5. Update the GitHub Secret `SPRING_MAIL_USERNAME` to that exact verified
-   sender address. Keep `BREVO_API_KEY` as a Brevo **API** key (`xkeysib-...`);
-   Brevo SMTP keys (`xsmtpsib-...`) return HTTP `401` from the HTTPS API.
-6. Sync secrets to Render and redeploy `03-fintech-banking-core` in the target
-   environment (`render-deploy.yml` with `deploy=false` then deploy, or with
-   `deploy=true`). GitHub Secret updates do not trigger workflows themselves.
-7. Sign in / trigger a notification and verify
-   `fintech_banking_emails_total{outcome="sent"}` in Prometheus plus inbox
-   placement (check spam during transition).
+#### Two Google OAuth projects (Sign-In vs Gmail sender)
 
-When configured, record the chosen domain, sender address, and DKIM/DMARC
-verification date in this section.
+The repository intentionally uses two separate Google Cloud projects/OAuth
+clients:
+
+| Purpose | Project / client | Config / secrets | Notes |
+| :--- | :--- | :--- | :--- |
+| User sign-in | Existing `spring-dev` Web client | Public `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (UI) | Used only by Google Identity Services sign-in and backend ID-token `aud` validation; no client secret or refresh token is stored |
+| Sending banking email | New Personal-mode project (for example `fintech-gmail-sender`) | `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and sender `SPRING_MAIL_USERNAME` | Created while signed in as the sending Gmail account; requests only `gmail.send` |
+
+Why keep them separate:
+
+- The Sign-In client stays a public web client with no sender-mail credentials.
+- Publishing or changing OAuth branding/verification for Gmail sending never
+  affects Google Sign-In for `banking-ui`.
+- A **Personal mode** project is restricted to the single Google account that
+  created it, requires no test users/publishing/branding/verification or owned
+  domain, and its refresh token does not expire after 7 days. Existing
+  External/Internal projects cannot switch to Personal mode, so the Gmail sender
+  setup is a separate project.
+- Users can still sign in to the banking app with any Google account via the
+  Sign-In client; only the server-side notification sender uses the Personal
+  mode refresh token.
+
+#### One-time Gmail sender setup
+
+1. In a private browser window, sign in to Google Cloud as the **sending Gmail
+   account** (the address that will appear in `From`).
+2. Open `https://console.cloud.google.com/auth/overview/personal`, create a new
+   project, choose **Web application**, and add redirect URI
+   `https://developers.google.com/oauthplayground`.
+3. Copy the OAuth **Client ID** and **Client secret** from the creation dialog.
+4. Enable **Gmail API** under **APIs & Services -> Library**.
+5. In `https://developers.google.com/oauthplayground`, open settings, enable
+   **Use your own OAuth credentials**, enter the client ID/secret, authorize
+   scope `https://www.googleapis.com/auth/gmail.send` with the same Gmail
+   account, then exchange the code and copy the **refresh token**.
+6. Store GitHub Secrets (repository or matching GitHub Environment):
+   `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and
+   `SPRING_MAIL_USERNAME` (same Gmail address). Never commit these values.
+7. Add new secrets under `secretEnvVars` in
+   `render/values/<env>/03-fintech-banking-core.yaml` and map them as
+   `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}` in `render-deploy.yml`; run
+   `ruby render/render.rb` and commit values plus generated Blueprints.
+8. Run **Render Deploy** with `deploy=false` to sync secrets, then deploy
+   `03-fintech-banking-core` (`render-deploy.yml` with `deploy=true` or
+   `main.yml`). GitHub Secret updates do not trigger workflows themselves.
+9. Sign in / trigger a notification and verify:
+   - Render logs show `Email sent via Gmail ... (messageId=...)`.
+   - Prometheus shows `fintech_banking_emails_total{outcome="sent"}` for the
+     relevant `type` (`welcome`, `account_opened`, `deposit`, `withdrawal`,
+     `transfer_debit`, `transfer_credit`).
+   - If a send fails, logs contain the Gmail API HTTP status and truncated
+     error body (for example `invalid_grant` means the refresh token was
+     revoked/expired or the wrong client credentials were supplied).
+   - Check the recipient inbox and spam folder. Messages sent from the user's
+     own Gmail account through Gmail API are authenticated by Google, but
+     recipient-side filtering can still apply.
+
+The obsolete Brevo and SMTP paths (`BREVO_API_KEY`, `BREVO_SENDER_NAME`,
+`SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_PASSWORD`,
+`spring.mail.*`) are no longer read by the application. Existing Render env vars
+from those paths are not deleted automatically by `render/deploy.rb sync-env`
+and can be removed manually; old GitHub Secrets can also be deleted.
 
 ### Environment notes
 
 | Environment | Active profile | Service names | Notes |
 | :--- | :--- | :--- | :--- |
-| `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; Brevo HTTPS mail secrets optional; Blueprint sync + secret sync required |
+| `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; Gmail API HTTPS mail secrets optional; Blueprint sync + secret sync required |
 | `prd` | `prd,auth` | `fintech-banking-core`, `fintech-banking-ui`, `fintech-console-ui`, etc. | Google OIDC; add production UI origins in Google Cloud; no `-prd` suffix |
 | `perf` | `perf,test-auth` | `fintech-banking-core-perf`, `fintech-banking-ui-perf`, etc. | Shared `PERF_BEARER_TOKEN`; remote k6 uses `perf` environment secrets |
 

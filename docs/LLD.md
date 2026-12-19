@@ -87,40 +87,43 @@ Registered via [`META-INF/spring.factories`](../common/observability-library/src
 ### 4.1 Auto-Configuration (`CommonMailAutoConfiguration`)
 Registered in [`META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports`](../common/mail-library/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports):
 
-- `@AutoConfiguration(after = MailSenderAutoConfiguration.class)`, `@ConditionalOnClass({JavaMailSender.class, MimeMessage.class, RestClient.class})`, `@ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)`, `@EnableConfigurationProperties({MailProperties.class, BrevoProperties.class})`.
-- Registers `BrevoMailService` as `MailService` when `common.mail.brevo.api-key` is non-blank and no custom `MailService` bean exists (`@ConditionalOnMissingBean(MailService.class)`); needs no `JavaMailSender` or SMTP host. It creates a `RestClient` with the configured connect/read timeouts and uses `spring.mail.username` as sender.
-- Registers `SmtpMailService` as `MailService` only when `common.mail.brevo.api-key` is blank, a `JavaMailSender` bean exists (`@ConditionalOnBean(JavaMailSender.class)`), and no custom `MailService` bean exists.
-- Uses `spring.mail.username` as the `From` sender address for both providers; SMTP host/port/credentials/TLS remain standard Spring Boot `spring.mail.*` properties.
+- `@AutoConfiguration`, `@ConditionalOnClass({RestClient.class, MimeMessage.class})`, `@ConditionalOnProperty(prefix = "common.mail", name = "enabled", havingValue = "true", matchIfMissing = true)`, `@EnableConfigurationProperties({MailProperties.class, GmailProperties.class})`.
+- Registers `GmailApiMailService` as `MailService` when `common.mail.gmail.client-id`, `common.mail.gmail.client-secret`, and `common.mail.gmail.refresh-token` are all non-blank and no custom `MailService` bean exists (`@ConditionalOnMissingBean(MailService.class)`). It creates a `RestClient` with configured connect/read timeouts and uses `common.mail.gmail.sender` as sender.
+- There is no SMTP/`JavaMailSender` or Brevo auto-configuration; if any Gmail credential is missing or `common.mail.enabled=false`, no default `MailService` bean is registered.
 
-### 4.2 Configuration Properties (`MailProperties` + `BrevoProperties`)
+### 4.2 Configuration Properties (`MailProperties` + `GmailProperties`)
 
 `common.mail.*` (`MailProperties`):
 
 | Property | Type / Default | Behavior |
 | :--- | :--- | :--- |
-| `common.mail.enabled` | `boolean` (`true`) | Master switch for registering a default `MailService` provider |
+| `common.mail.enabled` | `boolean` (`true`) | Master switch for registering the default `MailService` provider |
 | `common.mail.reply-to` | `String` (`""`) | Default `Reply-To` address; overridable per message |
 | `common.mail.subject-prefix` | `String` (`""`) | Prefix prepended to every message subject |
-| `common.mail.encoding` | `String` (`UTF-8`) | Character encoding applied to SMTP message parts |
+| `common.mail.encoding` | `String` (`UTF-8`) | Character encoding applied to MIME message parts/headers |
 
-`common.mail.brevo.*` (`BrevoProperties`):
+`common.mail.gmail.*` (`GmailProperties`):
 
 | Property | Type / Default | Behavior |
 | :--- | :--- | :--- |
-| `common.mail.brevo.api-key` | `String` (`""`) | Non-blank selects `BrevoMailService`; sent as the `api-key` header and masked in `toString()` |
-| `common.mail.brevo.api-url` | `String` (`https://api.brevo.com/v3/smtp/email`) | Brevo transactional endpoint override |
-| `common.mail.brevo.sender-name` | `String` (`""`) | Optional sender display name included in the Brevo `sender` object |
-| `common.mail.brevo.connect-timeout` | `Duration` (`5s`) | HTTPS connect timeout |
-| `common.mail.brevo.read-timeout` | `Duration` (`10s`) | HTTPS read timeout |
+| `common.mail.gmail.client-id` | `String` (`""`) | Google OAuth client ID (masked in `toString()`) |
+| `common.mail.gmail.client-secret` | `String` (`""`) | Google OAuth client secret (masked in `toString()`) |
+| `common.mail.gmail.refresh-token` | `String` (`""`) | Refresh token scoped to `https://www.googleapis.com/auth/gmail.send` (masked in `toString()`) |
+| `common.mail.gmail.sender` | `String` (`""`) | Sender Gmail address (`From`); bound from `SPRING_MAIL_USERNAME` in `03` |
+| `common.mail.gmail.sender-name` | `String` (`Fintech Banking`) | Optional sender display name |
+| `common.mail.gmail.token-url` | `String` (`https://oauth2.googleapis.com/token`) | OAuth token endpoint override |
+| `common.mail.gmail.send-url` | `String` (`https://gmail.googleapis.com/gmail/v1/users/me/messages/send`) | Gmail send endpoint override |
+| `common.mail.gmail.connect-timeout` | `Duration` (`5s`) | HTTPS connect timeout |
+| `common.mail.gmail.read-timeout` | `Duration` (`10s`) | HTTPS read timeout |
 
 ### 4.3 API, Behavior & Extensibility
-- **`MailService#send(MailMessage)`** ([`MailService.java`](../common/mail-library/src/main/java/com/fintech/common/mail/MailService.java)): extension point for email delivery. Defaults are `BrevoMailService` (HTTPS JSON `POST` with `api-key`/`content-type`/`accept` headers over port `443`, mapping `sender`, `to`/`cc`/`bcc`, `replyTo`, `subject`, `htmlContent` when HTML is present or `textContent`, base64 `attachment` list, and custom `headers`) and `SmtpMailService` (builds a `MimeMessage` with `MimeMessageHelper` and calls `JavaMailSender#send`).
-- **`MailMessage` builder** ([`MailMessage.java`](../common/mail-library/src/main/java/com/fintech/common/mail/model/MailMessage.java)): immutable payload with `to`, `cc`, `bcc` (at least one recipient required), non-blank `subject`, `text` and/or `html` body, optional per-message `replyTo`, `MailAttachment` list, and custom headers. `MailAttachment` defensively copies content bytes.
-- **SMTP multipart handling:** plain-text-only sends `text/plain`; HTML sends `text/html`; both produce a multipart alternative; any attachment switches the root to `multipart/mixed`.
-- **Failure Contract:** missing sender (`spring.mail.username` blank), missing Brevo API key (when `BrevoMailService` is invoked without one), Brevo non-2xx responses (status + truncated error body), JSON/transport/`MessagingException`/Spring `MailException` failures throw unchecked `MailDeliveryException`.
+- **`MailService#send(MailMessage)`** ([`MailService.java`](../common/mail-library/src/main/java/com/fintech/common/mail/MailService.java)): extension point for email delivery. The default `GmailApiMailService` validates sender/credentials, builds a MIME message (using Jakarta Mail from `org.eclipse.angus:angus-mail`; no SMTP starter), exchanges the refresh token at `token-url` using `grant_type=refresh_token`, caches the access token until shortly before expiry, and POSTs JSON `{"raw":"<base64url MIME>"}` to `send-url` with `Authorization: Bearer <token>`. A `401` from Gmail triggers one forced token refresh and retry.
+- **MIME handling:** plain-text-only sends `text/plain`; HTML-only sends `text/html`; both produce `multipart/alternative`; any attachment switches the root to `multipart/mixed` with base64 attachment parts and encoded filenames. Custom headers and per-message/default `Reply-To` are preserved.
+- **OAuth project model:** user sign-in continues to validate Google ID tokens against public `GOOGLE_CLIENT_ID` (`spring-dev` project). Gmail sending uses a separate Personal-mode Google Cloud project/OAuth client (single creator Gmail account, `gmail.send` scope, no 7-day refresh-token expiry/test users/publishing/domain). Existing External/Internal projects cannot switch to Personal mode, so the sender project is created separately; see [`render/README.md`](../render/README.md#gmail-api-mail-delivery-personal-mode-sender-project).
+- **Failure Contract:** missing sender (`common.mail.gmail.sender` blank), missing OAuth credentials, OAuth token-exchange errors (`invalid_grant`, etc.), Gmail non-2xx responses (status + truncated error body), MIME/Jakarta Mail errors, and transport failures throw unchecked `MailDeliveryException`. Credentials are masked in `GmailProperties.toString()`.
 - **Extensibility:** define a custom `MailService` bean to replace the auto-configured provider; auto-configuration backs off automatically. Sending is synchronous by design so services offload via their bounded executor.
 - **Consumer (`03-fintech-banking-core`):** `NotificationService` checks `ObjectProvider<MailService>.getIfAvailable()` before queueing work (returning `notificationQueued`/`welcomeEmailQueued=false` when absent) and delegates to `AsyncMailDispatcher` (`@Async("notificationExecutor")`), which builds immutable `MailMessage` welcome/account/deposit/withdrawal/transfer debit+credit bodies, catches delivery failures, and records `fintech.banking.emails` (`type`, `outcome`). `01`/`02` do not depend on `mail-library`.
-- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, Brevo-vs-SMTP precedence, disabled mode, custom-bean back-off), `BrevoMailServiceTest` (payload mapping, API key header, HTML preference, base64 attachments, headers, error wrapping, sender/api-key validation), `SmtpMailServiceTest` (plain/HTML/attachment MIME assembly, sender resolution, failure wrapping), and `MailMessageTest` (validation, immutability).
+- **Tests:** `CommonMailAutoConfigurationTest` (conditions, property binding, Gmail credential completeness, disabled mode, custom-bean back-off, credential masking), `GmailApiMailServiceTest` (token exchange/cache, 401 refresh-retry, MIME recipients/headers/alternative/attachments, base64url raw payload, error wrapping, sender/credential validation), and `MailMessageTest` (validation, immutability).
 
 ---
 
@@ -230,7 +233,7 @@ sequenceDiagram
 
 ### 5.4 `03-fintech-banking-core` Data Model, Flows & APIs
 
-- **Runtime/Config:** Port `${PORT:8083}`, H2 `bankingdb` (`ddl-auto: create-drop`), Hikari `FintechBankingHikariPool` (`max=10`, `minIdle=5`, `connectionTimeout=2000ms`, `leakDetectionThreshold=3000ms`), Tomcat `max=20`/`min-spare=5`, `open-in-view: false`, `public-paths: [/api/health]`, `required-roles: [BANKING_USER]`, Hibernate statistics on. Profiles: `application-auth.yml` (`GOOGLE_CLIENT_ID`, verified email, role `BANKING_USER`) and `application-test-auth.yml` (`PERF_BEARER_TOKEN` default `test-perf-token`, fixed `PERF_PRINCIPAL` default `perf-banker@fintech.local`, role `BANKING_USER`). Optional mail settings under `spring.mail.*` (`username` is the sender) + `common.mail.subject-prefix`.
+- **Runtime/Config:** Port `${PORT:8083}`, H2 `bankingdb` (`ddl-auto: create-drop`), Hikari `FintechBankingHikariPool` (`max=10`, `minIdle=5`, `connectionTimeout=2000ms`, `leakDetectionThreshold=3000ms`), Tomcat `max=20`/`min-spare=5`, `open-in-view: false`, `public-paths: [/api/health]`, `required-roles: [BANKING_USER]`, Hibernate statistics on. Profiles: `application-auth.yml` (`GOOGLE_CLIENT_ID`, verified email, role `BANKING_USER`) and `application-test-auth.yml` (`PERF_BEARER_TOKEN` default `test-perf-token`, fixed `PERF_PRINCIPAL` default `perf-banker@fintech.local`, role `BANKING_USER`). Optional Gmail API mail settings under `common.mail.gmail.*` (`client-id`, `client-secret`, `refresh-token`, `sender` from `SPRING_MAIL_USERNAME`, `sender-name`) + `common.mail.subject-prefix`.
 - **Entities:**
   - `Customer` (`customers`): unique `google_sub` (immutable Google subject), unique `email`, `fullName`, `pictureUrl`, `createdAt`, `lastLoginAt`, `@Version`.
   - `BankAccount` (`bank_accounts`): unique `account_number` (`FNB` + 10 digits), optional nickname, `AccountType` (`CHECKING`/`SAVINGS`), `AccountStatus` (`ACTIVE`/`FROZEN`/`CLOSED`), 3-letter currency, `BigDecimal balance` (`precision 19 scale 4`), `@Version`, many-to-one `Customer`.
@@ -303,6 +306,6 @@ sequenceDiagram
 | [`maven-ci.yml`](../.github/workflows/maven-ci.yml) | `workflow_call` / dispatch | Temurin Java 21 + Maven cache; runs `mvn -B -pl <service> -am clean test` for root reactor modules. |
 | [`node-ci.yml`](../.github/workflows/node-ci.yml) | `workflow_call` / dispatch | Node 22 + npm cache; runs `npm ci` + existing `lint`, `test`, `build` scripts. |
 | [`docker-ghcr.yml`](../.github/workflows/docker-ghcr.yml) | `workflow_call` / dispatch | Builds `<service>/Dockerfile` (context `.`) and pushes `ghcr.io/<owner>/<repo>/<basename(service)>:<sha>` and `:<tag>`. |
-| [`render-deploy.yml`](../.github/workflows/render-deploy.yml) | `workflow_call` / dispatch | Uses `render/deploy.rb` subcommands as separate steps: resolves a single-service Blueprint at `render/generated-blueprints/<env>/<service>.yaml` (or by matching Render service name), finds the service ID in Render API v1, merges public `value:` env vars + non-empty mapped `SYNC_SECRET_*` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, `PERF_BEARER_TOKEN`, `BREVO_API_KEY`, `SPRING_MAIL_USERNAME`, plus optional SMTP fallback `SPRING_MAIL_HOST`, `SPRING_MAIL_PASSWORD`), and triggers `POST /services/{id}/deploys` unless `deploy=false` (manual env-secret sync mode). |
+| [`render-deploy.yml`](../.github/workflows/render-deploy.yml) | `workflow_call` / dispatch | Uses `render/deploy.rb` subcommands as separate steps: resolves a single-service Blueprint at `render/generated-blueprints/<env>/<service>.yaml` (or by matching Render service name), finds the service ID in Render API v1, merges public `value:` env vars + non-empty mapped `SYNC_SECRET_*` secrets (`GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`, `PERF_BEARER_TOKEN`, `SPRING_MAIL_USERNAME`, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`), and triggers `POST /services/{id}/deploys` unless `deploy=false` (manual env-secret sync mode). |
 | [`main.yml`](../.github/workflows/main.yml) | `workflow_dispatch` | Supports `service=all` or comma-separated folder names (e.g. `03-fintech-banking-core,banking-ui`) for one environment; validates Blueprints, coordinates `discover` (from `render/values/<env>/`) -> `maven-ci` / `node-ci` -> `docker-ghcr` (`:<env>`) -> parallel `render-deploy` per selected service (`deploy=true`), or promotes an existing `image-tag`. |
 | [`perf-test.yml`](../.github/workflows/perf-test.yml) | `workflow_call` / dispatch | Discovers `perf-tests/services/*.js` and selected UI folders (`package.json`); `local` builds JARs + previews selected Vite UIs (`fintech-ui:5173`, `banking-ui:5174`) and runs `k6`; `perf` looks up Render external URLs via `RENDER_API_KEY` + per-service `render/generated-blueprints/perf/<service>.yaml`. |

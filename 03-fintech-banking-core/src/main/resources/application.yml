@@ -28,19 +28,9 @@ spring:
         generate_statistics: true
         format_sql: true
 
-  # SMTP is auto-configured only when SPRING_MAIL_HOST is supplied by the environment.
-  # Render Free blocks outbound SMTP ports; setting BREVO_API_KEY selects Brevo's
-  # HTTPS transactional email API (/v3/smtp/email) on port 443 instead.
-  # In both transports spring.mail.username is the sender (From) address.
-  mail:
-    port: ${SPRING_MAIL_PORT:587}
-    username: ${SPRING_MAIL_USERNAME:}
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
+  # Notification email is delivered over HTTPS through the Gmail API.
+  # Render Free blocks outbound SMTP ports; OAuth credentials under
+  # common.mail.gmail select the shared GmailApiMailService.
 
 server:
   port: ${PORT:8083}
@@ -58,9 +48,13 @@ common:
       - BANKING_USER
   mail:
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
-    brevo:
-      api-key: ${BREVO_API_KEY:}
-      sender-name: ${BREVO_SENDER_NAME:Fintech Banking}
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      # SPRING_MAIL_USERNAME is retained as the sender (From) email env var name.
+      sender: ${SPRING_MAIL_USERNAME:}
+      sender-name: ${GMAIL_SENDER_NAME:Fintech Banking}
 
 management:
   metrics:
