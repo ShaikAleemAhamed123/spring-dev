@@ -93,7 +93,7 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
    - Add `"03-<service>"` with `healthPath`, `local`, and `perf` URLs to `SERVICE_REGISTRY` in [`perf-tests/common/config.js`](perf-tests/common/config.js).
    - Add `perf-tests/services/03-<service>.js` importing `common/config.js`, `common/http.js`, and `common/thresholds.js` (`standardThresholds`).
 9. **First-Time Cloud Launch Order (after PR merge)**
-   - Run `Monorepo Pipeline` (`main.yml`) with `push-images: true` and `deploy: false` first so `ghcr.io/.../03-<service>:<env>` exists -> set the new GHCR package visibility to **Public** -> register/sync each per-service `render/generated-blueprints/<env>/03-<service>.yaml` Blueprint on Render (one Blueprint per service/env) -> optionally sync secrets via `render-deploy.yml` dispatch with `deploy=false` -> deploy normally (`deploy: true`), selecting one or more service folders or `all`.
+   - Follow the full [First-time environment launch runbook](render/README.md#first-time-environment-launch-runbook): configure GitHub Environment/repo secrets (`RENDER_API_KEY`, optional observability/SMTP/`PERF_BEARER_TOKEN`) -> run `Monorepo Pipeline` (`main.yml`) with `push-images: true` and `deploy: false` so `ghcr.io/.../03-<service>:<env>` and `:<full-git-sha>` exist -> set the new GHCR package visibility to **Public** -> register/sync each per-service `render/generated-blueprints/<env>/03-<service>.yaml` Blueprint on Render (one Blueprint per service/env; no GitHub workflow syncs Blueprints) -> sync env vars/secrets via `render-deploy.yml` dispatch with `deploy=false` -> deploy normally (`deploy: true`), selecting one or more service folders or `all`.
 
 ---
 

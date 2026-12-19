@@ -108,10 +108,75 @@ before discovering services.
   (`SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`) and
   observability secrets can be omitted per environment.
 
-## One-time Render setup / migration
+## First-time environment launch runbook
 
-Because each service has its own Blueprint, register one Render Blueprint
-instance per `(environment, service)` using the concrete path:
+Use this order the first time an environment (for example `dev`, `perf`, `uat`,
+or `prd`) is set up or when migrating from the removed monolithic
+`render-<env>.yaml` Blueprints. Nothing in GitHub Actions syncs Blueprints;
+Render syncs them from the committed files in the linked Git branch.
+
+### 1. Configure GitHub prerequisites
+
+Add secrets in GitHub **Settings -> Secrets and variables -> Actions**, in the
+matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope:
+
+- Required for CD: `RENDER_API_KEY` (used by `render-deploy.yml` and
+  `resolve_render_perf_urls.rb`).
+- Optional observability: `GRAFANA_OTLP_ENDPOINT`,
+  `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`.
+- Optional `03-fintech-banking-core` SMTP in `dev` / `uat` / `prd`:
+  `SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`.
+  For Gmail use `smtp.gmail.com`, the Gmail address as
+  `SPRING_MAIL_USERNAME` (also the `From` address), and a Google app password
+  as `SPRING_MAIL_PASSWORD`. Port defaults to `587`. There is no `MAIL_FROM`
+  variable.
+- Optional `perf` remote k6 authentication: `PERF_BEARER_TOKEN` (also synced to
+  Render `perf` backends; if omitted on both sides they use the
+  `test-perf-token` default).
+
+No GitHub secret is needed for GHCR push (`docker-ghcr.yml` uses `GITHUB_TOKEN`)
+or for Blueprint sync itself. Keep GHCR packages **Public** so Render can pull
+them without registry credentials. For Google Sign-In in `dev` / `uat` / `prd`,
+add each UI `.onrender.com` origin under **Authorized JavaScript origins** in
+Google Cloud Console.
+
+### 2. Validate and commit the GitOps values
+
+1. Edit `render/values/<env>/<service-folder>.yaml` (never edit files under
+   `render/generated-blueprints/`).
+2. Run `ruby render/render.rb` and commit both the values change and regenerated
+   Blueprints.
+3. Run `ruby render/render.rb check` (also enforced by PR Checks and `main.yml`)
+   and merge/push so Render can read the commit from the branch linked to its
+   Blueprint.
+
+### 3. Build and push initial GHCR images
+
+Run **Monorepo Pipeline** (`.github/workflows/main.yml`) with:
+
+| Input | Value |
+| :--- | :--- |
+| `environment` | target environment (`dev`, `perf`, `uat`, `prd`) |
+| `service` | comma-separated folders, e.g. `03-fintech-banking-core,banking-ui`, or `all` |
+| `push-images` | `true` |
+| `deploy` | `false` (Blueprints/services may not exist yet) |
+| `image-tag` | empty |
+
+This pushes both tags for each selected service:
+
+- `:<environment>` — mutable tag, e.g. `:dev`, `:perf`, `:uat`, `:prd`
+  (overwritten by every later build for that environment).
+- `:<full-git-sha>` — immutable tag for the exact commit, e.g.
+  `:90310f0d2105109b23e80867e9c390a210a94ced`.
+
+The values files refer to the matching `<environment>` tag; set the new GHCR
+packages to **Public** before Render syncs or deploys.
+
+### 4. Register and sync one Blueprint per service on Render
+
+In Render, clear/retire old monolithic Blueprints so each Render service is
+owned by exactly one Blueprint, then create/sync one **Blueprint** instance per
+`(environment, service)` using the concrete committed path:
 
 ```text
 render/generated-blueprints/<env>/<service-folder>.yaml
@@ -119,19 +184,85 @@ render/generated-blueprints/<env>/<service-folder>.yaml
 
 For example:
 
-- `render/generated-blueprints/dev/01-junior-expense-tracker.yaml`
+- `render/generated-blueprints/dev/03-fintech-banking-core.yaml`
 - `render/generated-blueprints/dev/banking-ui.yaml`
 - `render/generated-blueprints/prd/03-fintech-banking-core.yaml`
 
-A Render service must be owned by exactly one Blueprint. When migrating from
-the old monolithic `render-<env>.yaml` files (removed), update existing
-Blueprint instances/register the new per-service paths and make sure the same
-service is not still managed by an old Blueprint. Syncing a Blueprint creates or
-updates its service; deploy with `main.yml` only after the service exists in
-Render and `RENDER_API_KEY` plus required GitHub secrets are configured in the
-target GitHub Environment. Migrate one environment (for example `dev`) first and
-verify Render did not create a suffixed duplicate service when adopting an
-existing service name into its new per-service Blueprint.
+Point each Blueprint at the branch containing the committed files (merge to
+`main` first if Render is linked to `main`). Syncing creates/updates the Render
+service using the name, plan, image URL, health check, and public values from
+the Blueprint. Verify Render did not create a suffixed duplicate service when
+adopting an existing service name. `sync: false` secrets are not populated by
+Blueprint sync; step 5 handles them.
+
+### 5. Sync public env vars and secrets without deploying
+
+Run **Render Deploy** (`.github/workflows/render-deploy.yml`) once per service
+that needs env-var/secret sync, with:
+
+| Input | Value |
+| :--- | :--- |
+| `environment` | target environment |
+| `service` | service folder or Render service name |
+| `blueprint` | empty (uses `render/generated-blueprints/<env>/<service>.yaml`) |
+| `image-tag` | empty |
+| `secret-keys` | empty (all declared `secretEnvVars` are included) |
+| `deploy` | `false` |
+
+It merges the Blueprint's `publicEnvVars` and non-empty mapped `SYNC_SECRET_*`
+GitHub Secrets onto the Render service's runtime env vars, then skips the deploy
+trigger. Empty/missing secrets are skipped and never overwrite existing values;
+an unmapped declared secret logs a warning. Re-run this whenever a GitHub Secret
+changes because GitHub does not trigger workflows on secret updates. For the
+banking services run it for `03-fintech-banking-core` to sync SMTP/OTLP secrets
+and for `banking-ui` to sync `VITE_FARO_COLLECTOR_URL`.
+
+### 6. Deploy
+
+Run **Monorepo Pipeline** with:
+
+| Input | Value |
+| :--- | :--- |
+| `environment` | target environment |
+| `service` | comma-separated folders, e.g. `03-fintech-banking-core,banking-ui`, or `all` |
+| `push-images` | `false` to reuse step 3 images (or `true` to rebuild latest commit) |
+| `deploy` | `true` |
+| `image-tag` | full 40-character commit SHA from step 3 to pin it, or empty to deploy the blueprint `:<environment>` tag |
+
+If you run with `push-images: true`, `deploy: true`, and an empty `image-tag`,
+`main.yml` builds both tags and automatically passes the full `github.sha` to
+`render-deploy.yml`, pinning the deployment to that commit. `render-deploy.yml`
+syncs public env vars and secrets again before triggering Render deploys in
+parallel for all selected services. Short SHAs are not image tags; only use a
+tag value that was actually pushed.
+
+### 7. Verify
+
+- Check health endpoints for the services you deployed, for example:
+  - `https://fintech-banking-core-dev.onrender.com/api/health`
+  - `https://fintech-banking-core-uat.onrender.com/api/health`
+  - `https://fintech-banking-core.onrender.com/api/health`
+  - `https://fintech-banking-core-perf.onrender.com/api/health`
+  - UI services answer on `/` at their matching `fintech-*-ui-<env>.onrender.com`
+    name (`fintech-banking-ui-<env>.onrender.com`,
+    `fintech-console-ui-<env>.onrender.com`; `prd` drops the `-prd` suffix).
+- Confirm Render service env vars include the expected public values and
+  non-empty secrets.
+- For `03-fintech-banking-core`, exercise a real Google sign-In/transfer (it has
+  no demo seeder) and confirm a test notification email is sent without SMTP
+  errors in Render logs.
+- For remote perf testing, run **Performance Tests (k6)** with
+  `environment=perf`; it uses the `perf` GitHub Environment `RENDER_API_KEY`
+  and `PERF_BEARER_TOKEN` to resolve URLs and authenticate against
+  `perf,test-auth` backends.
+
+### Environment notes
+
+| Environment | Active profile | Service names | Notes |
+| :--- | :--- | :--- | :--- |
+| `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; SMTP secrets optional; Blueprint sync + secret sync required |
+| `prd` | `prd,auth` | `fintech-banking-core`, `fintech-banking-ui`, `fintech-console-ui`, etc. | Google OIDC; add production UI origins in Google Cloud; no `-prd` suffix |
+| `perf` | `perf,test-auth` | `fintech-banking-core-perf`, `fintech-banking-ui-perf`, etc. | Shared `PERF_BEARER_TOKEN`; remote k6 uses `perf` environment secrets |
 
 ## Adding a service or environment
 
