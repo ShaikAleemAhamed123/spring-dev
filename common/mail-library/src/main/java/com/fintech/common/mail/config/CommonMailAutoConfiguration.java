@@ -3,6 +3,7 @@ package com.fintech.common.mail.config;
 import com.fintech.common.mail.GmailApiMailService;
 import com.fintech.common.mail.MailService;
 import jakarta.mail.internet.MimeMessage;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -36,12 +37,14 @@ public class CommonMailAutoConfiguration {
     @ConditionalOnMissingBean(MailService.class)
     public MailService gmailMailService(
             MailProperties properties,
-            GmailProperties gmailProperties
+            GmailProperties gmailProperties,
+            ObjectProvider<RestClient.Builder> restClientBuilderProvider
     ) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(gmailProperties.connectTimeout());
         requestFactory.setReadTimeout(gmailProperties.readTimeout());
-        RestClient restClient = RestClient.builder()
+        RestClient restClient = restClientBuilderProvider
+                .getIfAvailable(RestClient::builder)
                 .requestFactory(requestFactory)
                 .build();
         return new GmailApiMailService(restClient, properties, gmailProperties);
