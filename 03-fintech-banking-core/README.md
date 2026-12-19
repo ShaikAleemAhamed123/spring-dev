@@ -37,40 +37,50 @@ environment profile through `SPRING_PROFILES_ACTIVE`:
 | `dev,auth` / `uat,auth` / `prd,auth` | Google OIDC/JWT validation (`GOOGLE_CLIENT_ID`, verified email required), role `BANKING_USER`. |
 
 ```yaml
-spring:
-  mail:
-    host: ${SPRING_MAIL_HOST:}         # optional SMTP fallback (blocked on Render Free)
-    port: ${SPRING_MAIL_PORT:587}
-    username: ${SPRING_MAIL_USERNAME:} # sender (From) address; verified Brevo sender for API mail
-    password: ${SPRING_MAIL_PASSWORD:}
 common:
   mail:
     subject-prefix: ${MAIL_SUBJECT_PREFIX:[Fintech Banking] }
-    brevo:
-      api-key: ${BREVO_API_KEY:}       # non-blank selects Brevo HTTPS API
-      sender-name: ${BREVO_SENDER_NAME:Fintech Banking}
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      sender: ${SPRING_MAIL_USERNAME:}   # sending Gmail address (env name retained)
+      sender-name: ${GMAIL_SENDER_NAME:Fintech Banking}
 ```
 
-Setting `BREVO_API_KEY` selects the Brevo HTTPS transactional API (`POST https://api.brevo.com/v3/smtp/email` on port `443`), which works on Render Free where outbound SMTP ports `25`/`465`/`587` are blocked. `SPRING_MAIL_USERNAME` must be a sender email verified in Brevo. When `BREVO_API_KEY` is blank, SMTP remains available as a fallback if `SPRING_MAIL_HOST` is set.
+Notification mail is delivered over HTTPS via the Gmail API
+(`POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send` on port
+`443`), which works on Render Free where outbound SMTP ports `25`/`465`/`587`
+are blocked. All three Gmail OAuth credentials plus the sender address must be
+present for the auto-configured `GmailApiMailService` to register. The refresh
+token is scoped to `https://www.googleapis.com/auth/gmail.send` and is
+exchanged for cached short-lived access tokens.
 
-### Email deliverability / custom sender domain
+### Gmail OAuth projects: Sign-In vs sender
 
-Brevo HTTPS delivery is working, but sender reputation/authentication still controls inbox placement. Observed in `prd` on 2026-12-19: a welcome email from a verified Gmail sender was accepted by Brevo (`fintech_banking_emails_total{outcome="sent",type="welcome"}`) and landed in Gmail **spam**. Gmail, Yahoo, and Microsoft require aligned DKIM + DMARC; a consumer-domain sender such as `@gmail.com` cannot satisfy those checks because its DNS/DKIM keys are not under our control.
+Two Google Cloud projects/OAuth clients are intentionally separate:
 
-For production deliverability later, no code changes are needed — only Brevo/DNS/GitHub Secret updates:
+1. **Sign-In (`spring-dev`):** public Web client ID in `GOOGLE_CLIENT_ID` /
+   `VITE_GOOGLE_CLIENT_ID`; used only for Google Identity Services sign-in and
+   backend ID-token audience validation.
+2. **Gmail sender (Personal mode):** created while signed into the sending Gmail
+   account; supplies `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`,
+   `GMAIL_REFRESH_TOKEN`, and the sender Gmail address. Personal mode has no
+   domain, verification, or 7-day test-token expiry, but only that Google
+   account can authorize it.
 
-1. In Brevo -> **Senders, Domains & Dedicated IPs -> Domains**, add an owned sending domain.
-2. Add Brevo's DNS records at the registrar (domain verification, DKIM, DMARC `_dmarc` TXT, plus SPF if Brevo requires it) and wait for verification/authentication.
-3. Use a verified sender on that domain for `SPRING_MAIL_USERNAME`, update the GitHub Secret, sync to Render via `render-deploy.yml`, and redeploy.
-4. Also note `BREVO_API_KEY` must be a Brevo **API** key (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`), which returns HTTP `401` from the HTTPS API.
-
-See [`render/README.md`](../render/README.md#email-deliverability-follow-up-custom-sender-domain) for the full checklist and observability verification steps.
+Keeping them separate prevents changing the Gmail-send consent screen from
+affecting the public sign-in client. See
+[`render/README.md`](../render/README.md#gmail-api-mail-delivery-personal-mode-sender-project)
+for the full setup and Render secret-sync checklist.
 
 Other settings: `PORT` (`8083`), `CORS_ALLOWED_ORIGINS`, `BANKING_DEMO_EMAIL`,
-`BANKING_DEMO_SUB`, `BANKING_DEMO_NAME`, optional `BREVO_SENDER_NAME`. On Render `dev`/`uat`/`prd`,
-`SPRING_MAIL_USERNAME` (sender) and `BREVO_API_KEY` are optional `sync: false` env vars mapped from
-GitHub Secrets in `render-deploy.yml`; when neither Brevo nor SMTP is configured, the service boots
-without a `MailService` bean and reports `notificationQueued: false`.
+`BANKING_DEMO_SUB`, `BANKING_DEMO_NAME`, optional `GMAIL_SENDER_NAME`. On Render
+`dev`/`uat`/`prd`, `SPRING_MAIL_USERNAME`, `GMAIL_CLIENT_ID`,
+`GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` are optional `sync: false` env
+vars mapped from GitHub Secrets in `render-deploy.yml`; when credentials are
+absent the service boots without a `MailService` bean and reports
+`notificationQueued: false`.
 
 ## API
 

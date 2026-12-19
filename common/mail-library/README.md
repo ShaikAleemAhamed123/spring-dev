@@ -1,20 +1,43 @@
 # Common Mail Library (`mail-library`)
 
-Reusable Spring Boot 3 mail starter that auto-configures a synchronous `MailService`. It prefers Brevo's HTTPS transactional email API when an API key is configured, with SMTP as a fallback:
+Reusable Spring Boot 3 mail starter that auto-configures a synchronous `GmailApiMailService` when Google OAuth credentials are present. It delivers email over the HTTPS Gmail API (`POST https://gmail.googleapis.com/gmail/v1/users/me/messages/send`) on port `443`, avoiding the outbound SMTP ports blocked on Render Free.
 
-- **Brevo HTTPS API (recommended for Render Free):** setting `common.mail.brevo.api-key` (for example from `BREVO_API_KEY`) registers `BrevoMailService`, which calls `POST https://api.brevo.com/v3/smtp/email` over port `443` with the `api-key` header. Render Free blocks outbound SMTP ports `25`, `465`, and `587`.
-- **SMTP fallback:** when no Brevo API key is configured and Spring Boot's `JavaMailSender` is available, `SmtpMailService` uses standard `spring.mail.*` properties (`spring.mail.host`, `spring.mail.port`, credentials, TLS, etc.).
-- **Defaults:** `spring.mail.username` is the `From` sender address in both transports (use a sender email verified in Brevo for API delivery) and the SMTP login. Optional default `reply-to`, `subject-prefix`, body encoding, and Brevo sender name/timeouts live under `common.mail.*`.
-- **Deliverability note:** a verified sender is not enough for inbox placement. Consumer/free sender domains (e.g. `@gmail.com`) land in spam because Gmail/Yahoo/Outlook require aligned DKIM + DMARC; authenticate an owned sending domain in Brevo (verification, DKIM, DMARC/SPF DNS records) and use a sender on that domain as `spring.mail.username`. Use a Brevo API key (`xkeysib-...`), not an SMTP key (`xsmtpsib-...`), for the HTTPS API; SMTP keys return HTTP `401`.
-- **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers. Brevo uses `htmlContent` when HTML is present, otherwise `textContent`, base64-encodes attachments, and maps custom headers.
+## How it works
+
+- **Provider selection:** when `common.mail.gmail.client-id`, `common.mail.gmail.client-secret`, and `common.mail.gmail.refresh-token` are non-blank, `GmailApiMailService` is registered as the `MailService` bean (unless a custom `MailService` bean exists). If any credential is missing, no `MailService` bean is created and consumers can boot with mail disabled.
+- **No SMTP implementation:** the starter intentionally ships only the Gmail HTTPS provider. There is no `JavaMailSender`, SMTP host/port/password configuration, or Brevo provider.
+- **OAuth flow:** the service exchanges the stored refresh token at `https://oauth2.googleapis.com/token` (`grant_type=refresh_token`) for a short-lived access token, caches it in memory until shortly before expiry, retries once with a fresh token on HTTP `401`, and submits a base64url-encoded MIME message.
+- **Scope:** the refresh token must be granted `https://www.googleapis.com/auth/gmail.send` only. It does not need mailbox-read permissions.
+- **Gmail API over HTTPS:** requires `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and the sender Gmail address (`SPRING_MAIL_USERNAME` in this repo, bound to `common.mail.gmail.sender`).
+- **Message model:** immutable `MailMessage` builder supporting `to`, `cc`, `bcc`, `replyTo`, `subject`, `text` and/or `html` bodies, attachments (`MailAttachment`), and custom headers. When both text and HTML are supplied, the MIME body is `multipart/alternative`; attachments use `multipart/mixed` with base64-encoded parts.
 - **Extensibility:** depend on the `MailService` interface; define your own `MailService` bean to replace the auto-configured provider (auto-configuration backs off via `@ConditionalOnMissingBean`).
+- **Failure handling:** missing sender/OAuth credentials, token-exchange errors, non-2xx Gmail API responses (status + truncated body), MIME-build errors, and transport failures throw `MailDeliveryException` with context. Credentials are masked in `GmailProperties.toString()`.
 
-## Build & Install
+## Why two Google OAuth projects (Sign-In vs Gmail sender)
 
-```bash
-cd ~/dev/common/mail-library
-mvn install
-```
+This repo uses **two separate Google Cloud projects / OAuth clients**:
+
+1. **Sign-In project (`spring-dev`)**
+   - Web client ID stored in `GOOGLE_CLIENT_ID` (backend) and `VITE_GOOGLE_CLIENT_ID` (UI).
+   - Used only for Google Identity Services sign-in and backend ID-token `aud` validation.
+   - No client secret or refresh token is needed for sign-in.
+
+2. **Gmail sender project (Personal mode)**
+   - Created while signed in as the single Gmail account that sends notifications.
+   - Web OAuth client credentials stored as `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`; refresh token as `GMAIL_REFRESH_TOKEN`.
+   - Consent scope: `https://www.googleapis.com/auth/gmail.send`.
+   - Personal mode has no test-user/publishing/verification/domain requirement and no 7-day refresh-token expiry. Only the Google account that created the Personal-mode project can authorize it.
+   - Existing External/Internal projects cannot be switched to Personal mode; create a separate project for Gmail sending.
+
+We keep the projects separate so publishing or changing the Gmail-send OAuth consent/branding does not affect the public Google Sign-In client. The backend still validates user sign-in against `GOOGLE_CLIENT_ID`; Gmail sending is independent and uses the stored refresh token.
+
+## Setup
+
+1. Create the Personal-mode Gmail-sender project while signed into the sender Gmail account (`https://console.cloud.google.com/auth/overview/personal`), choose **Web application**, and add redirect URI `https://developers.google.com/oauthplayground` for refresh-token generation.
+2. Enable **Gmail API** in that project.
+3. Generate a refresh token with scope `https://www.googleapis.com/auth/gmail.send` (for example via Google OAuth Playground using your own client ID/secret with `access_type=offline`/`prompt=consent`).
+4. Set GitHub Secrets `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `SPRING_MAIL_USERNAME` (the same sending Gmail address). Do not commit credentials.
+5. Sync secrets to Render and deploy `03-fintech-banking-core` in the target environment.
 
 ## Consume in a Spring Boot Service
 
@@ -26,24 +49,20 @@ mvn install
 ```
 
 ```yaml
-spring:
-  mail:
-    username: ${SPRING_MAIL_USERNAME:}   # From address (verified Brevo sender) / SMTP login
-    # SMTP fallback only (blocked on Render Free):
-    # host: ${SPRING_MAIL_HOST:}
-    # port: ${SPRING_MAIL_PORT:587}
-    # password: ${SPRING_MAIL_PASSWORD:}
-
 common:
   mail:
     enabled: ${MAIL_ENABLED:true}
     reply-to: ${MAIL_REPLY_TO:}
     subject-prefix: "[Fintech] "
     encoding: UTF-8
-    brevo:
-      api-key: ${BREVO_API_KEY:}         # non-blank selects the HTTPS API provider
-      sender-name: Fintech Banking
-      api-url: https://api.brevo.com/v3/smtp/email
+    gmail:
+      client-id: ${GMAIL_CLIENT_ID:}
+      client-secret: ${GMAIL_CLIENT_SECRET:}
+      refresh-token: ${GMAIL_REFRESH_TOKEN:}
+      sender: ${SPRING_MAIL_USERNAME:}
+      sender-name: ${GMAIL_SENDER_NAME:Fintech Banking}
+      token-url: https://oauth2.googleapis.com/token
+      send-url: https://gmail.googleapis.com/gmail/v1/users/me/messages/send
       connect-timeout: 5s
       read-timeout: 10s
 ```
@@ -51,11 +70,8 @@ common:
 Provider selection:
 
 1. A custom `MailService` bean always wins.
-2. If `common.mail.brevo.api-key` is non-blank, `BrevoMailService` is registered (no `JavaMailSender` or SMTP host needed).
-3. Otherwise, if a `JavaMailSender` bean exists (`spring.mail.host`, `spring.mail.jndi-name`, or a custom bean), `SmtpMailService` is registered.
-4. `common.mail.enabled: false` disables auto-configuration entirely.
-
-Provider failures throw `MailDeliveryException`; missing API key/sender, Brevo non-2xx responses (with HTTP status and a truncated response body), and transport errors are wrapped with helpful context.
+2. If all three Gmail OAuth credentials are non-blank, `GmailApiMailService` is registered.
+3. If `common.mail.enabled: false` or credentials are incomplete, no default `MailService` bean is registered.
 
 ```java
 @Service

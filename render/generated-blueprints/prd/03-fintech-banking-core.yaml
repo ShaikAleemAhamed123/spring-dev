@@ -21,5 +21,9 @@ services:
         sync: false
       - key: SPRING_MAIL_USERNAME
         sync: false
-      - key: BREVO_API_KEY
+      - key: GMAIL_CLIENT_ID
+        sync: false
+      - key: GMAIL_CLIENT_SECRET
+        sync: false
+      - key: GMAIL_REFRESH_TOKEN
         sync: false
