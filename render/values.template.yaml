@@ -1,0 +1,22 @@
+# Sample Render values file for a new service.
+# Copy this file to render/values/<env>/<service-folder>.yaml for every
+# environment (dev, perf, uat, prd), edit the values, then run:
+#   ruby render/render.rb
+#
+# Required keys: name, image, healthCheckPath
+# Optional keys: runtime (default: image), plan (default: free),
+#                publicEnvVars (default: {}), secretEnvVars (default: [])
+#
+# The filename must match the service folder and the image basename.
+# Example file: render/values/dev/03-example-service.yaml
+name: fintech-example-service-dev
+runtime: image
+plan: free
+image: ghcr.io/shaikaleemahamed123/spring-dev/03-example-service:dev
+healthCheckPath: /api/health
+publicEnvVars:
+  SPRING_PROFILES_ACTIVE: dev,auth
+  CORS_ALLOWED_ORIGINS: https://*.onrender.com
+secretEnvVars:
+  - GRAFANA_OTLP_ENDPOINT
+  - GRAFANA_OTLP_AUTH_HEADER

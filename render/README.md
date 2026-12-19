@@ -5,9 +5,13 @@ service has its own Blueprint per environment (one service per Blueprint).
 
 ```text
 render/
-  values/<env>/<service-folder>.yaml        # source of truth (edit these)
-  generated-blueprints/<env>/<service-folder>.yaml  # generated Render Blueprints (do not edit; register on Render)
-  render.rb                                 # deterministic generator + validator
+  values/<env>/<service-folder>.yaml                 # source of truth (edit these)
+  generated-blueprints/<env>/<service-folder>.yaml   # generated Blueprints (do not edit; register on Render)
+  blueprint.template.yaml                            # single Blueprint template with {{placeholders}}
+  values.template.yaml                               # annotated sample values file for new services
+  helpers.rb                                         # reusable validation/defaults/template helpers
+  render.rb                                          # deterministic generator + validator CLI
+  deploy.rb                                          # Render API operations used by render-deploy.yml
 ```
 
 Supported environments: `dev`, `perf`, `uat`, `prd`. Service filenames match
@@ -47,6 +51,21 @@ secretEnvVars:                          # rendered as `sync: false`; values live
   mapping in [`.github/workflows/render-deploy.yml`](../.github/workflows/render-deploy.yml).
   `render.rb check` fails if a key is declared without a mapping.
 
+## Blueprint template and helpers
+
+- [`blueprint.template.yaml`](./blueprint.template.yaml) is the single Render
+  Blueprint shape for all environments and services. Placeholders such as
+  `{{name}}`, `{{image}}`, and `{{envVarsBlock}}` are filled from each values
+  file by `render.rb`; `{{envVarsBlock}}` is built from `publicEnvVars` +
+  `secretEnvVars` by the helpers.
+- [`helpers.rb`](./helpers.rb) is the Ruby equivalent of Helm's `_helpers.tpl`:
+  it centralizes schema validation, defaults (`runtime: image`, `plan: free`),
+  env-var rendering, and template placeholder substitution. Extend helpers here
+  rather than duplicating rendering logic elsewhere.
+- [`values.template.yaml`](./values.template.yaml) is an annotated starter for
+  new services. Copy it to each `render/values/<env>/<service-folder>.yaml`,
+  replace the example values, and run `ruby render/render.rb`.
+
 ## Working with values
 
 ```bash
@@ -79,9 +98,11 @@ before discovering services.
   trigger workflows when a secret changes.
 - **Normal deployments:** `render-deploy.yml` also merges public values and
   secrets before triggering the Render deploy, so value/secret changes in Git
-  propagate with the pipeline. **Structural changes** (service name/plan/health
-  check/image definition/groups) still require a Render Blueprint sync for the
-  affected `render/generated-blueprints/<env>/<service>.yaml`.
+  propagate with the pipeline. Its steps call `render/deploy.rb` subcommands
+  (`resolve-target`, `resolve-service-id`, `sync-env`, `trigger-deploy`) so the
+  workflow remains orchestration-only. **Structural changes** (service
+  name/plan/health check/image definition/groups) still require a Render
+  Blueprint sync for the affected `render/generated-blueprints/<env>/<service>.yaml`.
 - **Missing/empty secrets** are skipped with a warning; they never overwrite an
   existing Render value with an empty string. Optional banking SMTP secrets
   (`SPRING_MAIL_HOST`, `SPRING_MAIL_USERNAME`, `SPRING_MAIL_PASSWORD`) and
@@ -114,13 +135,16 @@ existing service name into its new per-service Blueprint.
 
 ## Adding a service or environment
 
-1. Add `render/values/<env>/<service-folder>.yaml` for every environment using
-   the exact folder basename in `image` (enforced by `render.rb`).
+1. Copy `render/values.template.yaml` to
+   `render/values/<env>/<service-folder>.yaml` for every environment using the
+   exact folder basename in `image` (enforced by `render.rb`).
 2. Declare any secret keys under `secretEnvVars`, add their mapping in
    `render-deploy.yml`, and store values in GitHub Secrets.
-3. Run `ruby render/render.rb` and commit both values and generated Blueprints under `render/generated-blueprints/`.
-4. Register the new `render/generated-blueprints/<env>/<service-folder>.yaml` paths as
-   Render Blueprints. For a new environment, add the directory under
-   `render/values/` and `render/generated-blueprints/` and extend the environment choices
-   in the workflows (`main.yml`, `render-deploy.yml`, `perf-test.yml` if remote
-   perf applies).
+3. Run `ruby render/render.rb` and commit both values and generated Blueprints
+   under `render/generated-blueprints/`. Do not edit the template-rendered
+   Blueprints by hand.
+4. Register the new `render/generated-blueprints/<env>/<service-folder>.yaml`
+   paths as Render Blueprints. For a new environment, add the directory under
+   `render/values/` and `render/generated-blueprints/` and extend the environment
+   choices in the workflows (`main.yml`, `render-deploy.yml`, `perf-test.yml` if
+   remote perf applies).

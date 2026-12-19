@@ -1,0 +1,11 @@
+# DO NOT EDIT BY HAND - generated from {{source_path}} by `ruby render/render.rb`.
+# Blueprint template: render/blueprint.template.yaml | Values schema: render/values.template.yaml
+services:
+  - type: web
+    name: {{name}}
+    runtime: {{runtime}}
+    plan: {{plan}}
+    image:
+      url: {{image}}
+    healthCheckPath: {{healthCheckPath}}
+{{envVarsBlock}}

@@ -19,8 +19,8 @@ Use this guide alongside [High-Level Design (`docs/HLD.md`)](docs/HLD.md) and [L
 | [`banking-ui`](banking-ui) | React 19 + TypeScript + Vite 8 + shadcn/ui (`:5174`) | Console for `03`. Same stack/patterns as `fintech-ui`; proxies `/banking-api` to `:8083`. |
 | [`observability`](observability) | Local Prometheus (`:9090`) + Grafana (`:3000`) Compose + 4 dashboards | Shared platform dashboards (`platform-jvm`, `platform-apm`, `platform-infrastructure`) + `fintech-business`. |
 | [`perf-tests`](perf-tests) | Grafana k6 framework + `run.sh` + `perf_helper.py` | Reusable HTTP/config/threshold library, curl pre-warmup, highlighted HTML & GitHub summary reporting. |
-| [`render/`](render/README.md) | GitOps Render config: `values/<env>/<service>.yaml` (source of truth), generated `generated-blueprints/<env>/<service>.yaml` (one service per Blueprint), and `render.rb` | Public env vars live in values files; `secretEnvVars` render as `sync: false` and map to `SYNC_SECRET_*` in `render-deploy.yml`. Used by `main.yml`, `render-deploy.yml`, `pr-checks.yml`, and `perf-test.yml`. |
-| [`.github/workflows`](.github/workflows) | Dynamic CI/CD, GHCR Docker, Render deploy, and k6 workflows | Auto-discovers modules via root `pom.xml`, `*/package.json`, `render/values/<env>/`, generated per-service Blueprints, and `perf-tests/services/*.js`. |
+| [`render/`](render/README.md) | GitOps Render config: `values/<env>/<service>.yaml` (source of truth), generated `generated-blueprints/<env>/<service>.yaml` (one service per Blueprint), `blueprint.template.yaml`, `values.template.yaml`, `helpers.rb`, `render.rb`, and `deploy.rb` | Public env vars live in values files; `secretEnvVars` render as `sync: false` and map to `SYNC_SECRET_*` in `render-deploy.yml`. Used by `main.yml`, `render-deploy.yml`, `pr-checks.yml`, and `perf-test.yml`. |
+| [`.github/workflows`](.github/workflows) | Dynamic CI/CD, GHCR Docker, Render deploy, and k6 workflows | Auto-discovers modules via root `pom.xml`, `*/package.json`, `render/values/<env>/`, generated per-service Blueprints, and `perf-tests/services/*.js`. Large discovery/deploy/perf scripts live in [`.github/scripts`](.github/scripts) so workflows stay orchestration-only. |
 
 ---
 
@@ -79,7 +79,7 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
    - Add `03-<service>/Dockerfile` matching [`02-mid-sde2-fintech-wallet/Dockerfile`](02-mid-sde2-fintech-wallet/Dockerfile) (repo root `.` context, non-root `app` user, `mvn -B -pl 03-<service> -am package -DskipTests`).
    - Add `COPY 03-<service>/pom.xml 03-<service>/pom.xml` to [`01-junior-expense-tracker/Dockerfile`](01-junior-expense-tracker/Dockerfile) and [`02-mid-sde2-fintech-wallet/Dockerfile`](02-mid-sde2-fintech-wallet/Dockerfile), and copy all `common/*/pom.xml` + `common/*/src` starters used by the reactor.
 6. **Render GitOps Values, Blueprints & Secrets (`render/`)**
-   - Add `render/values/<env>/03-<service>.yaml` for `dev`, `perf`, `uat`, and `prd` with:
+   - Copy [`render/values.template.yaml`](render/values.template.yaml) to `render/values/<env>/03-<service>.yaml` for `dev`, `perf`, `uat`, and `prd` with:
      - `image`: `ghcr.io/shaikaleemahamed123/spring-dev/03-<service>:<env>`
      - `healthCheckPath`: `/api/health` (or `/actuator/health`)
      - `publicEnvVars`: `SPRING_PROFILES_ACTIVE`, `GOOGLE_CLIENT_ID`/`CORS_ALLOWED_ORIGINS` as appropriate; `secretEnvVars`: `GRAFANA_OTLP_ENDPOINT`, `GRAFANA_OTLP_AUTH_HEADER`, etc.
