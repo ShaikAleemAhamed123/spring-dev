@@ -334,6 +334,40 @@ Why keep them separate:
    - Check the recipient inbox and spam folder. Messages sent from the user's
      own Gmail account through Gmail API are authenticated by Google, but
      recipient-side filtering can still apply.
+   - Validated in `prd` on 2026-12-19: all six notification types (`welcome`,
+     `account_opened`, `deposit`, `withdrawal`, `transfer_debit`,
+     `transfer_credit`) were accepted by the Gmail API and received.
+
+#### Refresh-token lifetime, recipients, and limits
+
+- **Access token vs refresh token:** access tokens expire hourly and are cached
+  in memory by `GmailApiMailService` until shortly before expiry; an HTTP `401`
+  from Gmail triggers one forced refresh-token exchange and retry.
+- **Refresh-token lifetime:** Personal mode removes the 7-day Testing expiry,
+  so the refresh token is long-lived. It can still become invalid if the user
+  revokes the app's access in Google Account connections, changes the Gmail
+  account password (Google revokes Gmail-scoped grants), leaves it unused for
+  roughly six months, exceeds the maximum number of live refresh tokens, or a
+  Google Workspace/admin policy blocks it.
+- **Recovery:** if logs show `invalid_grant`, regenerate a refresh token at
+  OAuth Playground using the same Personal-mode client ID/secret and
+  `gmail.send` scope, update GitHub Secret `GMAIL_REFRESH_TOKEN`, sync secrets
+  to Render (`render-deploy.yml`, `deploy=false`), then redeploy/restart the
+  service. The app logs the failure and increments
+  `fintech_banking_emails_total{outcome="failed"}`.
+- **Fixed sender, per-customer recipients:** the sender is always the single
+  Personal-mode Gmail account (`SPRING_MAIL_USERNAME`), independent of who is
+  signed in to the browser. Sign-in still uses the separate `spring-dev`
+  `GOOGLE_CLIENT_ID`; any Google account that can sign in becomes a customer.
+  First sign-in sends `welcome` to that customer's email; account-opened,
+  deposit, and withdrawal mail goes to the account owner; a transfer sends
+  `transfer_debit` to the source owner and `transfer_credit` to the destination
+  owner. Delivery is asynchronous and does not require the recipient to be
+  online.
+- **Gmail limits:** consumer Gmail accounts have daily sending limits
+  (roughly 500 messages/day). This is sufficient for low-volume demo use; use a
+  Google Workspace account or a dedicated transactional provider at higher
+  volume.
 
 The obsolete Brevo and SMTP paths (`BREVO_API_KEY`, `BREVO_SENDER_NAME`,
 `SPRING_MAIL_HOST`, `SPRING_MAIL_PORT`, `SPRING_MAIL_PASSWORD`,
