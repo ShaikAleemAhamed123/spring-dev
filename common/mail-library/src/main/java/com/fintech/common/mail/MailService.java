@@ -5,6 +5,7 @@ import com.fintech.common.mail.model.MailMessage;
 /**
  * Extension point for sending email. Provide a custom bean to replace the auto-configured provider.
  */
+@FunctionalInterface
 public interface MailService {
 
     /**

@@ -1,6 +1,7 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fintech.common.mail.MailDeliveryException;
 import com.fintech.common.mail.config.GmailProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

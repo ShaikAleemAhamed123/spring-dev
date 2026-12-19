@@ -1,4 +1,4 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import org.springframework.util.StringUtils;
 

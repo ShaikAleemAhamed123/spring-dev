@@ -1,5 +1,6 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
+import com.fintech.common.mail.MailDeliveryException;
 import com.fintech.common.mail.config.GmailProperties;
 import com.fintech.common.mail.config.MailProperties;
 import com.fintech.common.mail.model.MailAttachment;

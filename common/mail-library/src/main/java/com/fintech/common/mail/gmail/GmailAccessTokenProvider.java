@@ -1,9 +1,6 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
-/**
- * Provides a Gmail API bearer access token from the configured OAuth refresh
- * token, caching it until shortly before expiry.
- */
+@FunctionalInterface
 interface GmailAccessTokenProvider {
 
     /**

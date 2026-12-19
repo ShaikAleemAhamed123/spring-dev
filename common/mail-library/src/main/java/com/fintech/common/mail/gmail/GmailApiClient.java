@@ -1,8 +1,9 @@
-package com.fintech.common.mail;
+package com.fintech.common.mail.gmail;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fintech.common.mail.MailDeliveryException;
 import com.fintech.common.mail.config.GmailProperties;
 import org.springframework.http.MediaType;
 import org.springframework.util.StringUtils;
@@ -15,10 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * HTTPS transport for the Gmail API send endpoint. Handles bearer tokens,
- * one forced refresh retry on HTTP 401, response parsing, and error mapping.
- */
 final class GmailApiClient implements GmailMessageClient {
 
     private static final String AUTHORIZATION_HEADER = "Authorization";
