@@ -28,3 +28,6 @@ __pycache__/
 
 # Perf test reports
 perf-tests/reports/
+
+# Temporary files
+.tmp/
