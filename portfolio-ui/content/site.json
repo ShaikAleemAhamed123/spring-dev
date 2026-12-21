@@ -1,0 +1,88 @@
+{
+  "name": "Aleem Ahamed Shaik",
+  "shortName": "Aleem",
+  "monogram": "AS",
+  "role": "Senior Analyst · Backend & Full-Stack Engineer",
+  "company": "Deutsche Bank",
+  "location": "Bengaluru, India",
+  "email": "shaikaleemahamed786@gmail.com",
+  "phone": "+91 8125636609",
+  "availability": "Open to SDE-2 roles",
+  "siteUrl": "https://portfolio-ui.onrender.com",
+  "githubUsername": "ShaikAleemAhamed123",
+  "seo": {
+    "title": "Aleem Ahamed Shaik · Backend, Full-Stack & Applied AI Engineer",
+    "description": "Senior Analyst at Deutsche Bank building resilient Java/Spring Boot payment microservices, React & TypeScript platforms, cloud observability, and applied AI RCA systems.",
+    "keywords": [
+      "Aleem Ahamed Shaik",
+      "Software Engineer",
+      "Backend Engineer",
+      "Full-Stack Engineer",
+      "Java",
+      "Spring Boot",
+      "React",
+      "TypeScript",
+      "Observability",
+      "Applied AI",
+      "Deutsche Bank"
+    ],
+    "themeColor": "#F8FAFC"
+  },
+  "nav": [
+    { "label": "Summary", "href": "#summary", "sectionId": "summary" },
+    { "label": "Experience", "href": "#experience", "sectionId": "experience" },
+    { "label": "Work", "href": "#projects", "sectionId": "projects" },
+    { "label": "Achievements", "href": "#achievements", "sectionId": "achievements" },
+    { "label": "Toolkit", "href": "#toolkit", "sectionId": "toolkit" },
+    { "label": "Education", "href": "#education", "sectionId": "education" },
+    { "label": "Contact", "href": "#contact", "sectionId": "contact" }
+  ],
+  "socials": [
+    {
+      "label": "GitHub",
+      "href": "https://github.com/ShaikAleemAhamed123",
+      "icon": "github",
+      "external": true
+    },
+    {
+      "label": "LinkedIn",
+      "href": "https://www.linkedin.com/in/aleem-ahamed-shaik-81123a1ab/",
+      "icon": "linkedin",
+      "external": true
+    },
+    {
+      "label": "Email",
+      "href": "mailto:shaikaleemahamed786@gmail.com",
+      "icon": "mail",
+      "external": false
+    }
+  ],
+  "sections": [
+    { "id": "hero", "enabled": true },
+    { "id": "summary", "enabled": true },
+    { "id": "experience", "enabled": true },
+    { "id": "projects", "enabled": true },
+    { "id": "achievements", "enabled": true },
+    { "id": "toolkit", "enabled": true },
+    { "id": "education", "enabled": true },
+    { "id": "contact", "enabled": true }
+  ],
+  "features": {
+    "commandPalette": true,
+    "themeSwitcher": true,
+    "liveGithubStats": true,
+    "contactForm": true,
+    "recruiterPrintMode": false,
+    "ambientFx": true
+  },
+  "labels": {
+    "skipToContent": "Skip to main content",
+    "commandTrigger": "Search",
+    "commandShortcut": "⌘K",
+    "commandPlaceholder": "Jump to section, filter skill, switch theme, or run an action…",
+    "commandEmpty": "No matching commands or items.",
+    "printResumeLabel": "Print summary",
+    "themeLabel": "Theme",
+    "menuLabel": "Open navigation menu"
+  }
+}

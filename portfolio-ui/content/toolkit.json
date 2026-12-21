@@ -1,0 +1,81 @@
+{
+  "eyebrow": "05 / Toolkit",
+  "title": "Toolkit.",
+  "subtitle": "Click a skill to filter projects.",
+  "groups": [
+    {
+      "no": "01",
+      "title": "Backend & Systems",
+      "icon": "server",
+      "tone": "cyan",
+      "items": [
+        "Java",
+        "Spring Boot",
+        "Auto-Configuration",
+        "Temporal",
+        "Python",
+        "FastAPI",
+        "REST",
+        "gRPC",
+        "SSE",
+        "MQ / Messaging",
+        "MongoDB",
+        "PostgreSQL"
+      ]
+    },
+    {
+      "no": "02",
+      "title": "Frontend & UI",
+      "icon": "layout",
+      "tone": "emerald",
+      "items": [
+        "React",
+        "TypeScript",
+        "JavaScript",
+        "Vite",
+        "Tailwind CSS",
+        "shadcn/ui",
+        "Radix UI",
+        "Zustand",
+        "Recharts",
+        "ELK"
+      ]
+    },
+    {
+      "no": "03",
+      "title": "Cloud & Observability",
+      "icon": "cloud",
+      "tone": "amber",
+      "items": [
+        "OpenTelemetry",
+        "New Relic",
+        "Prometheus",
+        "Grafana",
+        "Grafana Faro",
+        "Terraform",
+        "Kubernetes",
+        "Helm",
+        "Docker",
+        "GitHub Actions",
+        "k6",
+        "Render"
+      ]
+    },
+    {
+      "no": "04",
+      "title": "Applied AI & Security",
+      "icon": "sparkles",
+      "tone": "cyan",
+      "items": [
+        "Vertex AI",
+        "Google ADK",
+        "RAG",
+        "Multi-Agent Systems",
+        "AI Evaluation",
+        "Google OIDC",
+        "JWT",
+        "ProblemDetail"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,75 @@
+{
+  "eyebrow": "02 / Experience",
+  "title": "Experience.",
+  "subtitle": "Deutsche Bank · Payments & AI.",
+  "items": [
+    {
+      "company": "Deutsche Bank",
+      "role": "Senior Analyst",
+      "period": "Mid 2024 – Present",
+      "location": "Bengaluru, India",
+      "summary": "Java microservices, React/TS platforms, observability-as-code & AI RCA.",
+      "stats": [
+        { "value": 67, "suffix": "%", "label": "Prod MTTR cut" },
+        { "value": 60, "suffix": "%", "label": "Faster replay" },
+        { "value": 3, "suffix": "+", "label": "Observable flows" },
+        { "value": 2, "suffix": "×", "label": "Outstanding" }
+      ],
+      "quickPoints": [
+        "Built RAG service for AI RCA — 67% lower prod MTTR.",
+        "Shipped Replay UI + Temporal workflows — 60% faster.",
+        "Onboarded 3+ payment flows to E2E observability.",
+        "Presented AI RCA at Bank on Tech 2026 to Google engineers."
+      ],
+      "highlights": [
+        "Developed the RAG service for the multi-agent AI Root Cause Analysis (RCA) platform, slashing production issue MTTR by 67% with evidence-backed advisory reports; co-led platform architecture spanning React/TypeScript/Vite/Zustand, Java microservices (REST/SSE & gRPC), FastAPI, Google ADK, and Vertex AI.",
+        "Built automated AI agent evaluation with confidence scoring (Vertex AI); presented the AI RCA platform at Bank on Tech 2026 to engineering and business stakeholders, initiating collaboration and funding discussions with Google engineers.",
+        "Productionized the Operations Workflow Replay UI (React, TypeScript, shadcn/ui, Tailwind CSS) backed by Java microservices and Temporal batch reset meta-workflows, improving replay lifecycle time by 60% and reducing MTTR with RBAC, auditing, and four-eyes controls.",
+        "Expanded the live release with payment search, transaction tracing, volume trends, and transient-error dashboards (MongoDB, Temporal, New Relic), configurable parallel-testing comparison with automatic discrepancy detection, and a multi-format data-masking utility.",
+        "Onboarded end-to-end observability across 3+ payment flows covering multiple payment types; built multi-region observability-as-code (New Relic, OpenTelemetry, Terraform) and GitHub CI/CD pipelines (Helm, Kubernetes); refactored manual releases into config-driven deployments with pre-release validation and automated security patching; migrated an outbox payment flow (Java, Spring Boot, MongoDB) and mentored peers on CI/CD and observability."
+      ],
+      "chips": [
+        "Java",
+        "Spring Boot",
+        "Temporal",
+        "React",
+        "TypeScript",
+        "shadcn/ui",
+        "Python",
+        "FastAPI",
+        "Google ADK",
+        "Vertex AI",
+        "RAG",
+        "gRPC",
+        "OpenTelemetry",
+        "New Relic",
+        "Terraform",
+        "Kubernetes",
+        "Helm",
+        "MongoDB"
+      ],
+      "tone": "cyan"
+    },
+    {
+      "company": "Deutsche Bank",
+      "role": "Intern · Channel Market Integration (CMI)",
+      "period": "May 2023 – Jul 2023",
+      "location": "Bengaluru, India",
+      "summary": "Reusable Spring Boot starters for last-mile payment connectivity.",
+      "stats": [
+        { "value": 2, "label": "Spring Boot starters" }
+      ],
+      "quickPoints": [
+        "MQ integration starter with retry hooks & health checks.",
+        "Cross-cutting API starter for logging, errors & validation."
+      ],
+      "highlights": [
+        "Delivered 2 reusable Spring Boot starters for payment API applications using auto-configuration and typed externalized properties, cutting boilerplate across CMI microservices and simplifying new-service onboarding.",
+        "Built an MQ integration starter encapsulating queue connection setup, listener/publisher defaults, retry/error-handling hooks, and health indicators for reliable payment message flows.",
+        "Built a payment API cross-cutting starter standardizing request/correlation logging, common exception-to-response handling, and baseline configuration validation with unit/context-runner tests and usage documentation."
+      ],
+      "chips": ["Java", "Spring Boot", "Auto-Configuration", "MQ / Messaging", "REST APIs", "Maven", "Payments"],
+      "tone": "emerald"
+    }
+  ]
+}

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 import urllib.error
 import urllib.parse
@@ -244,7 +245,7 @@ def build_deploy_payload(service: dict[str, Any], env: str, tag: str) -> dict[st
         default_tag = declared_tag or env
         resolved_tag = tag or default_tag
         payload["imageUrl"] = f"{base_image}:{resolved_tag}"
-    elif tag:
+    elif tag and re.fullmatch(r"[0-9a-fA-F]{7,40}", tag):
         payload["commitId"] = tag
     return payload
 

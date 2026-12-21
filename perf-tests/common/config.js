@@ -63,6 +63,13 @@ export const SERVICE_REGISTRY = {
       perf: 'https://fintech-banking-ui-perf.onrender.com',
     },
   },
+  'portfolio-ui': {
+    healthPath: '/',
+    urls: {
+      local: 'http://127.0.0.1:5175',
+      perf: 'https://portfolio-ui-perf.onrender.com',
+    },
+  },
 };
 
 function capForRemoteFreeTier(profileConfig) {

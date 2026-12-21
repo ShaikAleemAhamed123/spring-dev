@@ -17,6 +17,7 @@ Use this guide alongside [High-Level Design (`docs/HLD.md`)](docs/HLD.md) and [L
 | [`03-fintech-banking-core`](03-fintech-banking-core) | **Retail Banking Core** (`:8083`) | Google signup/signin, accounts/balances/ledger, idempotent deposits/withdrawals/transfers, ascending-ID locks, `REQUIRES_NEW` audits, shared mail notifications asynchronously on a bounded executor. |
 | [`fintech-ui`](fintech-ui) | React 19 + TypeScript + Vite 8 + shadcn/ui (`:5173`) | Console for `01`/`02`. Runtime `/env-config.js`, Google Sign-In / manual Bearer fallback, Faro RUM + trace propagation, `oxlint`, Vitest, gzip budgets. |
 | [`banking-ui`](banking-ui) | React 19 + TypeScript + Vite 8 + shadcn/ui (`:5174`) | Console for `03`. Same stack/patterns as `fintech-ui`; proxies `/banking-api` to `:8083`. |
+| [`portfolio-ui`](portfolio-ui) | React 19 + TypeScript + Vite 8 + shadcn/ui + `motion` (`:5175`) | Job-application portfolio deployed as a **Render Static Site** (`runtime: static`, zero cold starts); build-time Zod-validated `content/*.json`, 3 theme presets, `scripts/write-env-config.mjs`, optional Playwright E2E (`test:e2e`). See [`portfolio-ui/docs/HLD.md`](portfolio-ui/docs/HLD.md) & [`LLD.md`](portfolio-ui/docs/LLD.md). |
 | [`observability`](observability) | Local Prometheus (`:9090`) + Grafana (`:3000`) Compose + 4 dashboards | Shared platform dashboards (`platform-jvm`, `platform-apm`, `platform-infrastructure`) + `fintech-business`. |
 | [`perf-tests`](perf-tests) | Grafana k6 framework + `run.sh` + `perf_helper.py` | Reusable HTTP/config/threshold library, curl pre-warmup, highlighted HTML & GitHub summary reporting. |
 | [`render/`](render/README.md) | GitOps Render config: `values/<env>/<service>.yaml` (source of truth), generated `generated-blueprints/<env>/<service>.yaml` (one service per Blueprint), `blueprint.template.yaml`, `values.template.yaml`, `helpers.py`, `render.py`, and `deploy.py` | Public env vars live in values files; `secretEnvVars` render as `sync: false` and map to `SYNC_SECRET_*` in `render-deploy.yml`. Used by `main.yml`, `render-deploy.yml`, `pr-checks.yml`, and `perf-test.yml`. |
@@ -122,7 +123,7 @@ Follow [`02-mid-sde2-fintech-wallet`](02-mid-sde2-fintech-wallet) as your struct
 - **Isolate SLOs:** Always build thresholds via `standardThresholds(cfg.env, cfg.profile, extra)` so HTTP thresholds target `{scenario:default}` instead of `setup()`/`teardown()`.
 - **Expected Non-2xx Statuses:** Pass `expectedStatuses: [200, 409]` (or similar) to `requestJson(...)` whenever contention statuses are intentional so `http_req_failed` only counts unexpected failures.
 - **Warmup & Reporting:** Always run suites via [`./perf-tests/run.sh`](perf-tests/run.sh) (which pre-warms targets via `curl`, enables `p(99)` trend export, and builds highlighted PASS/FAIL `perf-tests/reports/index.html` via [`perf_helper.py`](perf-tests/common/perf_helper.py)).
-- **Local Preview Ports:** `perf-test.yml` previews UI services on the same port mapping as `common/config.js`: `fintech-ui` on `5173`, `banking-ui` on `5174`.
+- **Local Preview Ports:** `perf-test.yml` previews UI services on the same port mapping as `common/config.js`: `fintech-ui` on `5173`, `banking-ui` on `5174`, `portfolio-ui` on `5175`.
 - **03 Setup:** `03-fintech-banking-core` has no demo seeder; its k6 script establishes a session and opens/funds accounts in `setup()`, then exercises idempotent reference IDs for transfers.
 
 ---
@@ -154,6 +155,9 @@ cd fintech-ui
 npm run lint && npm test && npm run perf:budget
 
 cd ../banking-ui
+npm run lint && npm test && npm run perf:budget
+
+cd ../portfolio-ui
 npm run lint && npm test && npm run perf:budget
 
 # 5. Local observability stack (Prometheus :9090, Grafana :3000)

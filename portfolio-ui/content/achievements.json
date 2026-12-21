@@ -1,0 +1,42 @@
+{
+  "eyebrow": "04 / Recognition",
+  "title": "Recognition.",
+  "items": [
+    {
+      "badge": "2×",
+      "period": "2025–2026",
+      "title": "Outstanding Performance Ratings",
+      "context": "Deutsche Bank",
+      "detail": "Consecutive top-tier annual ratings.",
+      "tone": "cyan",
+      "links": []
+    },
+    {
+      "badge": "BOT '26",
+      "period": "2026",
+      "title": "Bank on Tech — AI RCA Presenter",
+      "context": "Deutsche Bank · Google Engineers",
+      "detail": "Sparked collaboration & funding talks with Google engineers.",
+      "tone": "emerald",
+      "links": []
+    },
+    {
+      "badge": "4TH",
+      "period": "Jul 2026",
+      "title": "DB Global 24-Hr Hackathon",
+      "context": "Bengaluru · Team AI-Nexus · Co-led",
+      "detail": "Co-led HiveMind dependency graphs (with Premchand Maddikuntla).",
+      "tone": "amber",
+      "links": []
+    },
+    {
+      "badge": "'25",
+      "period": "Jul 2025",
+      "title": "DB Global Hackathon 2025",
+      "context": "Team bit-d-crypt · Co-led",
+      "detail": "Co-led FinCoach AI financial assistant (with Premchand Maddikuntla).",
+      "tone": "cyan",
+      "links": []
+    }
+  ]
+}

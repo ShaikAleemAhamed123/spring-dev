@@ -71,7 +71,7 @@ warmup_target() {
 
     local curl_rc=0
     last_status="$(curl -sS -o "$tmp_body" -w "%{http_code}" --max-time "$cur_timeout" \
-      -H "Accept: application/json" ${auth_header_args[@]+"${auth_header_args[@]}"} \
+      -H "Accept: application/json, text/html, */*" ${auth_header_args[@]+"${auth_header_args[@]}"} \
       "$health_url" 2>"$tmp_err")" || curl_rc=$?
     last_err="$(tr '\n' ' ' < "$tmp_err" | sed 's/[[:space:]]\+/ /g; s/^ //; s/ $//')"
 

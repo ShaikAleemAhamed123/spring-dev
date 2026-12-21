@@ -55,7 +55,7 @@ for service in services:
         env["SPRING_PROFILES_ACTIVE"] = "local,test-auth"
         spawn(["java", "-jar", str(jars[0])], Path(f"/tmp/{service}.log"), env=env)
     elif (service_path / "package.json").exists():
-        ports = {"fintech-ui": 5173, "banking-ui": 5174}
+        ports = {"fintech-ui": 5173, "banking-ui": 5174, "portfolio-ui": 5175}
         port = ports.get(service)
         if port is None:
             print(f"Error: No local preview port configured for UI service {service}", file=sys.stderr)

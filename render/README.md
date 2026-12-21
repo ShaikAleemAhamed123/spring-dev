@@ -7,7 +7,8 @@ service has its own Blueprint per environment (one service per Blueprint).
 render/
   values/<env>/<service-folder>.yaml                 # source of truth (edit these)
   generated-blueprints/<env>/<service-folder>.yaml   # generated Blueprints (do not edit; register on Render)
-  blueprint.template.yaml                            # single Blueprint template with {{placeholders}}
+  blueprint.template.yaml                            # Blueprint template for runtime: image services
+  blueprint.static.template.yaml                     # Blueprint template for runtime: static CDN sites
   values.template.yaml                               # annotated sample values file for new services
   helpers.py                                         # reusable validation/defaults/template helpers
   render.py                                          # deterministic generator + validator CLI
@@ -15,9 +16,10 @@ render/
 ```
 
 Supported environments: `dev`, `perf`, `uat`, `prd`. Service filenames match
-their repository folders and GHCR image basenames (`01-junior-expense-tracker`,
+their repository folders and image basenames (for `runtime: image`) or `rootDir`
+(for `runtime: static`): `01-junior-expense-tracker`,
 `02-mid-sde2-fintech-wallet`, `03-fintech-banking-core`, `fintech-ui`,
-`banking-ui`).
+`banking-ui`, `portfolio-ui`.
 
 ## Values contract
 
@@ -385,7 +387,7 @@ and can be removed manually; old GitHub Secrets can also be deleted.
 | :--- | :--- | :--- | :--- |
 | `dev` / `uat` | `<env>,auth` | `fintech-banking-core-<env>`, `banking-ui` name `fintech-banking-ui-<env>` | Google OIDC; Gmail API HTTPS mail secrets optional; Blueprint sync + secret sync required |
 | `prd` | `prd,auth` | `fintech-banking-core`, `fintech-banking-ui`, `fintech-console-ui`, etc. | Google OIDC; add production UI origins in Google Cloud; no `-prd` suffix |
-| `perf` | `perf,test-auth` | `fintech-banking-core-perf`, `fintech-banking-ui-perf`, etc. | Shared `PERF_BEARER_TOKEN`; remote k6 uses `perf` environment secrets |
+| `perf` | `perf,test-auth` | `fintech-banking-core-perf`, `fintech-banking-ui-perf`, `portfolio-ui-perf`, etc. | Shared `PERF_BEARER_TOKEN`; remote k6 uses `perf` environment secrets |
 
 ## Adding a service or environment
 

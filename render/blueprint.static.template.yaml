@@ -1,0 +1,11 @@
+# DO NOT EDIT BY HAND - generated from {{source_path}} by `python3 render/render.py`.
+# Blueprint template: render/blueprint.static.template.yaml | Values schema: render/values.template.yaml
+services:
+  - type: web
+    name: {{name}}
+    runtime: {{runtime}}
+    rootDir: {{rootDir}}
+{{autoDeployBlock}}    buildCommand: {{buildCommand}}
+    staticPublishPath: {{staticPublishPath}}
+{{envVarsBlock}}
+{{routesBlock}}{{headersBlock}}

@@ -47,6 +47,13 @@
             "request": "launch",
             "command": "npm run dev",
             "cwd": "${workspaceFolder}/fintech-ui"
+        },
+        {
+            "type": "node-terminal",
+            "name": "Portfolio UI (5175)",
+            "request": "launch",
+            "command": "npm run dev",
+            "cwd": "${workspaceFolder}/portfolio-ui"
         }
     ],
     "compounds": [

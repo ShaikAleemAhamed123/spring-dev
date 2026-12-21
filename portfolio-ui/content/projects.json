@@ -1,0 +1,282 @@
+{
+  "eyebrow": "03 / Work",
+  "title": "Work",
+  "subtitle": "Payments, cloud, full-stack & AI.",
+  "searchPlaceholder": "Filter projects or tech…",
+  "noPublicLinkLabel": "No public link",
+  "emptyState": "No projects match the current filter.",
+  "categories": [
+    { "id": "all", "label": "All" },
+    { "id": "fintech", "label": "Fintech & Backend" },
+    { "id": "cloud", "label": "Cloud & DevOps" },
+    { "id": "fullstack", "label": "Full-Stack" },
+    { "id": "ai", "label": "Applied AI" }
+  ],
+  "items": [
+    {
+      "slug": "fintech-banking-core",
+      "index": "01",
+      "name": "Fintech Banking Core",
+      "category": "fintech",
+      "featured": true,
+      "bentoSpan": "wide",
+      "visible": true,
+      "year": "2026",
+      "role": "Creator & Sole Engineer",
+      "event": "Personal platform · spring-dev monorepo",
+      "summary": "Retail banking backend and React console engineered for safe concurrent money movement, idempotency, isolated auditing, and HTTPS-only email notifications.",
+      "problem": "Financial services fail silently under concurrent retries, deadlocked row locks, and blocked SMTP ports on free-tier cloud hosts.",
+      "solution": "Built a Spring Boot 3.4 + Java 21 banking core paired with a React 19 + shadcn/ui console enforcing ascending-ID PESSIMISTIC_WRITE locks, idempotency keys, REQUIRES_NEW audit trails, Google OIDC, and Gmail API HTTPS mail delivery on a bounded async executor.",
+      "metrics": [
+        { "value": "Zero", "label": "Duplicate debits under retries" },
+        { "value": "HTTPS :443", "label": "SMTP-free Render mail delivery" }
+      ],
+      "highlights": [
+        "Ascending-ID PESSIMISTIC_WRITE locking prevents deadlocks during opposing concurrent transfers.",
+        "Idempotency keys protect deposits, withdrawals, and transfers against network retries.",
+        "Shared mail-library delivers notifications over Gmail API HTTPS port 443 with OAuth refresh tokens, bypassing blocked outbound SMTP ports.",
+        "Uniform RFC 9457 ProblemDetail error responses integrate cleanly across the React console and Faro telemetry."
+      ],
+      "tradeoffs": [
+        "Uses embedded H2 for frictionless local/CI execution; schema boundaries remain portable to PostgreSQL.",
+        "Dispatches mail synchronously per task on a bounded executor rather than adding a message broker footprint."
+      ],
+      "facts": [
+        { "label": "Architecture", "value": "Spring Boot 3.4 modular service + React 19 SPA" },
+        { "label": "Auth profiles", "value": "no-auth / test-auth / Google OIDC (strictly exclusive)" },
+        { "label": "Observability", "value": "Micrometer, OTLP push, ECS JSON logs, Grafana Faro" }
+      ],
+      "tags": ["Java", "Spring Boot", "React", "TypeScript", "shadcn/ui", "Google OIDC", "OpenTelemetry", "Grafana Faro"],
+      "links": [
+        {
+          "label": "GitHub",
+          "href": "https://github.com/ShaikAleemAhamed123/spring-dev",
+          "external": true
+        }
+      ],
+      "githubRepo": "ShaikAleemAhamed123/spring-dev",
+      "tone": "cyan",
+      "diagram": {
+        "nodes": [
+          { "id": "ui", "label": "banking-ui", "role": "React 19 + shadcn + Faro", "x": 14, "y": 50, "tone": "accent" },
+          { "id": "sec", "label": "Auth Starter", "role": "OIDC / test-auth / ProblemDetail", "x": 40, "y": 24, "tone": "primary" },
+          { "id": "core", "label": "Banking Core", "role": "Idempotent transfers + locks", "x": 52, "y": 56, "tone": "primary" },
+          { "id": "db", "label": "Ledger DB", "role": "REQUIRES_NEW audits", "x": 80, "y": 26, "tone": "emerald" },
+          { "id": "mail", "label": "Mail Starter", "role": "Gmail API HTTPS :443", "x": 82, "y": 76, "tone": "amber" }
+        ],
+        "edges": [
+          { "from": "ui", "to": "sec", "label": "JWT" },
+          { "from": "sec", "to": "core", "label": "Principal" },
+          { "from": "core", "to": "db", "label": "Locked TX" },
+          { "from": "core", "to": "mail", "label": "Async" }
+        ]
+      }
+    },
+    {
+      "slug": "spring-dev-platform",
+      "index": "02",
+      "name": "spring-dev Cloud & GitOps Platform",
+      "category": "cloud",
+      "featured": true,
+      "bentoSpan": "wide",
+      "visible": true,
+      "year": "2026",
+      "role": "Platform Architect & Author",
+      "event": "Personal platform · Cloud, CI/CD & Observability",
+      "summary": "Reusable Spring Boot starter suite, deterministic Render GitOps Blueprint generator, selective PR CI, portable Grafana dashboards, and automated k6 performance harness.",
+      "problem": "Multi-service repos quickly accumulate duplicated security/telemetry wiring, drifting cloud configs, slow full-repo CI rebuilds, and blind performance regressions.",
+      "solution": "Centralized auth, observability, and mail into auto-configured Spring Boot starters; built Python GitOps generators validating drift and secret mappings across four environments; added reverse-dependency BFS PR checks, GHCR matrix builds, Grafana dashboards, and k6 load/stress reporting.",
+      "metrics": [
+        { "value": "Zero", "label": "Hand-edited Blueprint drift (4 envs)" },
+        { "value": "≤ 320 kB", "label": "Enforced UI gzip budget gate" },
+        { "value": "75 req/s", "label": "Local k6 stress ceiling validated" }
+      ],
+      "highlights": [
+        "Reverse-dependency BFS change detection runs tests only for modified services and transitive downstream consumers of shared starters.",
+        "Deterministic Python Render generator produces per-service Blueprints across dev, perf, uat, and prd and blocks PRs on drift or unmapped secrets.",
+        "Portable Grafana dashboards auto-discover new services across JVM, APM, infrastructure, and business domains.",
+        "k6 harness runs smoke, load, and stress profiles (with Render free-tier throttling) and outputs highlighted PASS/FAIL HTML reports."
+      ],
+      "tradeoffs": [
+        "Manual workflow_dispatch releases prevent accidental production deploys on merge while keeping promotions deterministic via immutable git SHA tags.",
+        "Supports both container image services and zero-cold-start static CDN sites under one unified GitOps schema."
+      ],
+      "facts": [
+        { "label": "Shared starters", "value": "authentication-library, observability-library, mail-library" },
+        { "label": "Environments", "value": "dev · perf · uat · prd (Render + GHCR)" },
+        { "label": "Telemetry", "value": "Prometheus pull locally · OTLP push + Faro in cloud" }
+      ],
+      "tags": ["GitHub Actions", "Docker", "Python", "Render", "Prometheus", "Grafana", "OpenTelemetry", "k6"],
+      "links": [
+        {
+          "label": "GitHub",
+          "href": "https://github.com/ShaikAleemAhamed123/spring-dev",
+          "external": true
+        }
+      ],
+      "githubRepo": "ShaikAleemAhamed123/spring-dev",
+      "tone": "emerald",
+      "diagram": {
+        "nodes": [
+          { "id": "pr", "label": "PR Checks", "role": "Reverse-dep BFS matrix", "x": 14, "y": 30, "tone": "primary" },
+          { "id": "vals", "label": "GitOps Values", "role": "dev / perf / uat / prd", "x": 14, "y": 72, "tone": "accent" },
+          { "id": "gen", "label": "Blueprint Gen", "role": "Drift + secret validation", "x": 50, "y": 50, "tone": "primary" },
+          { "id": "dep", "label": "Render Deploy", "role": "GHCR image + static CDN", "x": 84, "y": 30, "tone": "emerald" },
+          { "id": "k6", "label": "k6 + Grafana", "role": "Budgets, SLOs & OTLP", "x": 84, "y": 72, "tone": "amber" }
+        ],
+        "edges": [
+          { "from": "pr", "to": "gen", "label": "Gate" },
+          { "from": "vals", "to": "gen", "label": "Render" },
+          { "from": "gen", "to": "dep", "label": "Deploy" },
+          { "from": "dep", "to": "k6", "label": "Verify" }
+        ]
+      }
+    },
+    {
+      "slug": "splitwise-utility-master",
+      "index": "03",
+      "name": "Splitwise (Utility Master)",
+      "category": "fullstack",
+      "featured": true,
+      "bentoSpan": "normal",
+      "visible": true,
+      "year": "2024",
+      "role": "Backend Lead & Full-Stack Collaborator",
+      "event": "Personal full-stack application",
+      "summary": "Collaborative expense-splitting platform pairing a Dockerized Spring Boot 3 REST API with a React web client for tracking group balances and settlements.",
+      "problem": "Tracking shared expenses and net settlements across friend groups manually leads to confusing math and out-of-sync spreadsheets.",
+      "solution": "Architected a JWT-secured Spring Boot backend supporting portable SQL deployments (PostgreSQL, MySQL, MariaDB) with containerized GitHub Actions builds, integrated with a responsive React client hosted on Netlify.",
+      "metrics": [
+        { "value": "Live", "label": "Deployed end-to-end web app" }
+      ],
+      "highlights": [
+        "JWT authentication and authorization protect user ledgers, group expenses, and settlement actions.",
+        "Portable JPA/JDBC persistence layer supports PostgreSQL, MySQL, and MariaDB targets.",
+        "Containerized API with Dockerfile and automated GitHub Actions build workflows."
+      ],
+      "tradeoffs": [
+        "Prioritized rapid deployment portability over complex distributed saga orchestration for a single-ledger domain."
+      ],
+      "facts": [
+        { "label": "Backend", "value": "Spring Boot 3 (Java 17), JPA/JDBC, JWT, Docker" },
+        { "label": "Frontend", "value": "React, Axios, React Router (Netlify)" },
+        { "label": "Databases", "value": "PostgreSQL / MySQL / MariaDB" }
+      ],
+      "tags": ["Java", "Spring Boot", "React", "PostgreSQL", "Docker", "JWT", "GitHub Actions"],
+      "links": [
+        { "label": "Live Demo", "href": "https://utility-master.netlify.app/", "external": true },
+        { "label": "API Repo", "href": "https://github.com/ShaikAleemAhamed123/utilityAPI", "external": true },
+        { "label": "UI Repo", "href": "https://github.com/ShaikAleemAhamed123/utility_master", "external": true }
+      ],
+      "githubRepo": "ShaikAleemAhamed123/utilityAPI",
+      "tone": "amber",
+      "diagram": {
+        "nodes": [
+          { "id": "react", "label": "utility_master", "role": "React SPA (Netlify)", "x": 16, "y": 50, "tone": "accent" },
+          { "id": "api", "label": "utilityAPI", "role": "Spring Boot 3 + JWT", "x": 52, "y": 50, "tone": "primary" },
+          { "id": "sql", "label": "SQL Ledger", "role": "Postgres / MySQL / MariaDB", "x": 86, "y": 50, "tone": "emerald" }
+        ],
+        "edges": [
+          { "from": "react", "to": "api", "label": "REST + JWT" },
+          { "from": "api", "to": "sql", "label": "JPA" }
+        ]
+      }
+    },
+    {
+      "slug": "hivemind",
+      "index": "04",
+      "name": "HiveMind",
+      "category": "ai",
+      "featured": true,
+      "bentoSpan": "normal",
+      "visible": true,
+      "year": "2026",
+      "role": "Co-lead · Team AI-Nexus",
+      "event": "Deutsche Bank Global 24-Hour Hackathon 2026",
+      "placement": "4th Place · Bengaluru",
+      "collaborators": ["Premchand Maddikuntla"],
+      "summary": "AI codebase-analysis platform turning unfamiliar GitHub repositories into interactive dependency graphs and guided architectural walkthroughs.",
+      "problem": "Onboarding onto large legacy codebases takes days of manual jumping between files before engineers understand real execution flows.",
+      "solution": "Co-led end-to-end delivery in 24 hours: paired GitHub ingestion and a multi-phase FastAPI + Vertex AI/Google ADK pipeline with an interactive React + ELK dependency-graph UI and guided code tours.",
+      "metrics": [
+        { "value": "4th Place", "label": "Bengaluru · 24-hr Global Hackathon" }
+      ],
+      "highlights": [
+        "Co-led architecture, task execution, and final pitch under a 24-hour global hackathon deadline.",
+        "Multi-phase FastAPI ingestion pipeline extracts repository structure, dependencies, and semantic summaries.",
+        "Interactive ELK-laid-out dependency graph lets engineers explore module relationships with guided tours."
+      ],
+      "tradeoffs": [
+        "Scoped ingestion to static graph extraction + targeted LLM passes to deliver reliable, deterministic tours within hackathon latency limits."
+      ],
+      "facts": [
+        { "label": "Outcome", "value": "4th Place, Bengaluru · Team AI-Nexus" },
+        { "label": "Role", "value": "Co-led with Premchand Maddikuntla" },
+        { "label": "Event", "value": "Deutsche Bank Global 24-Hour Hackathon (Jul 2026)" }
+      ],
+      "tags": ["FastAPI", "Python", "Vertex AI", "Google ADK", "React", "TypeScript", "Vite", "Zustand", "ELK"],
+      "links": [],
+      "tone": "cyan",
+      "diagram": {
+        "nodes": [
+          { "id": "repo", "label": "GitHub Repo", "role": "Source ingestion", "x": 14, "y": 50, "tone": "amber" },
+          { "id": "pipe", "label": "FastAPI Pipeline", "role": "Multi-phase analysis", "x": 48, "y": 30, "tone": "primary" },
+          { "id": "llm", "label": "Vertex AI + ADK", "role": "Guided tour synthesis", "x": 48, "y": 72, "tone": "accent" },
+          { "id": "graph", "label": "React + ELK", "role": "Interactive dep graph", "x": 84, "y": 50, "tone": "emerald" }
+        ],
+        "edges": [
+          { "from": "repo", "to": "pipe", "label": "Ingest" },
+          { "from": "pipe", "to": "llm", "label": "AST/Map" },
+          { "from": "pipe", "to": "graph", "label": "Edges" },
+          { "from": "llm", "to": "graph", "label": "Tours" }
+        ]
+      }
+    },
+    {
+      "slug": "fincoach-ai",
+      "index": "05",
+      "name": "FinCoach AI",
+      "category": "ai",
+      "featured": true,
+      "bentoSpan": "normal",
+      "visible": true,
+      "year": "2025",
+      "role": "Co-lead · Team bit-d-crypt",
+      "event": "Deutsche Bank Global Hackathon 2025",
+      "collaborators": ["Premchand Maddikuntla"],
+      "summary": "Personalized financial-inclusion assistant tailoring actionable guidance across student loans, budgeting, savings, and government subsidies.",
+      "problem": "Generic personal-finance tools ignore demographic context, leaving students and underserved users without relevant subsidy or repayment guidance.",
+      "solution": "Co-led design and delivery of a full-stack AI platform combining Google ADK agents and FastAPI orchestration with an interactive React + Recharts frontend provisioned via Terraform.",
+      "metrics": [],
+      "highlights": [
+        "Co-led product scoping, architecture, and hackathon demo across backend AI agents and frontend UX.",
+        "Personalized recommendations adapt dynamically across student loans, budgeting, savings, and subsidies.",
+        "Infrastructure-as-code setup with Terraform kept cloud provisioning reproducible for rapid iteration."
+      ],
+      "tradeoffs": [
+        "Prioritized grounded, explainable guidance cards and visual calculators over open-ended free-form chat."
+      ],
+      "facts": [
+        { "label": "Event", "value": "Deutsche Bank Global Hackathon (Jul 2025)" },
+        { "label": "Role", "value": "Co-led · Team bit-d-crypt (with Premchand Maddikuntla)" },
+        { "label": "Focus", "value": "Student loans, budgeting, savings & subsidies" }
+      ],
+      "tags": ["Google ADK", "FastAPI", "React", "TypeScript", "Tailwind CSS", "Radix UI", "Recharts", "Terraform"],
+      "links": [],
+      "tone": "emerald",
+      "diagram": {
+        "nodes": [
+          { "id": "user", "label": "User Profile", "role": "Demographic context", "x": 14, "y": 50, "tone": "accent" },
+          { "id": "api", "label": "FastAPI + ADK", "role": "Personalized agent flows", "x": 50, "y": 50, "tone": "primary" },
+          { "id": "ui", "label": "Guidance UI", "role": "React + Recharts", "x": 85, "y": 30, "tone": "emerald" },
+          { "id": "tf", "label": "Terraform", "role": "Reproducible IaC", "x": 85, "y": 72, "tone": "amber" }
+        ],
+        "edges": [
+          { "from": "user", "to": "api", "label": "Context" },
+          { "from": "api", "to": "ui", "label": "Plans" },
+          { "from": "tf", "to": "api", "label": "Provision" }
+        ]
+      }
+    }
+  ]
+}
