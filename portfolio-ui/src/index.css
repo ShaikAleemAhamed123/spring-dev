@@ -388,7 +388,31 @@
   }
   .marker-underline path {
     stroke-dashoffset: 100;
-    animation: marker-draw 0.85s var(--ease-snappy) 0.28s forwards;
+    animation: marker-draw 0.55s var(--ease-snappy) 0s forwards;
+  }
+}
+
+/* Crisp blinking caret for Hero typewriter tagline */
+.typewriter-caret {
+  display: inline-block;
+  width: 2.5px;
+  height: 0.96em;
+  margin-left: 3px;
+  vertical-align: -0.1em;
+  border-radius: 999px;
+  background-color: var(--primary);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes caret-blink {
+    0%, 48% { opacity: 1; }
+    52%, 100% { opacity: 0; }
+  }
+  .typewriter-caret {
+    animation: caret-blink 0.9s steps(1, end) infinite;
+  }
+  .typewriter-caret--idle {
+    animation: caret-blink 1.15s steps(1, end) infinite;
   }
 }
 

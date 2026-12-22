@@ -153,6 +153,7 @@ export const heroSchema = z.object({
   headlineLead: z.string().min(1),
   headlineAccent: z.string().min(1),
   headlineTail: z.string().min(1),
+  headlineCycle: z.array(z.string().min(1)).min(1).optional(),
   statement: z.string().min(1),
   highlightMetrics: z.array(metricSchema).min(1),
   actions: z

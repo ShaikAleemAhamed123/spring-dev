@@ -3,6 +3,14 @@
   "headlineLead": "Backend, React &",
   "headlineAccent": "applied AI",
   "headlineTail": "built for scale.",
+  "headlineCycle": [
+    "Backend systems",
+    "React & TypeScript",
+    "Payment platforms",
+    "Observability",
+    "GitOps & CI/CD",
+    "Applied AI"
+  ],
   "statement": "Systems that stay fast under real load.",
   "highlightMetrics": [
     { "value": "67%", "label": "Prod MTTR cut" },

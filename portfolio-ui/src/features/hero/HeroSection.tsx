@@ -1,7 +1,8 @@
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { m, useScroll, useTransform } from 'motion/react'
 import { MagneticButton } from '@/components/fx/MagneticButton'
 import { Button } from '@/components/ui/button'
+import { useReducedMotion } from '@/hooks/useReducedMotion'
 import { externalLinkProps } from '@/lib/format'
 import { resolveIcon } from '@/lib/iconRegistry'
 import type { HeroContent, SiteContent } from '@/types/portfolio'
@@ -11,8 +12,64 @@ interface HeroSectionProps {
   site: SiteContent
 }
 
+interface TypeState {
+  index: number
+  count: number
+  deleting: boolean
+}
+
 export function HeroSection({ hero, site }: HeroSectionProps) {
   const sectionRef = useRef<HTMLElement | null>(null)
+  const reducedMotion = useReducedMotion()
+  const phrases = useMemo(
+    () => (hero.headlineCycle && hero.headlineCycle.length > 0 ? hero.headlineCycle : [hero.headlineAccent]),
+    [hero.headlineAccent, hero.headlineCycle]
+  )
+  const [typeState, setTypeState] = useState<TypeState>({
+    index: 0,
+    count: phrases[0]?.length ?? 0,
+    deleting: false,
+  })
+
+  useEffect(() => {
+    if (reducedMotion || phrases.length === 0) {
+      return
+    }
+    const currentPhrase = phrases[typeState.index % phrases.length] ?? ''
+    let delay = typeState.deleting ? 28 : 54
+
+    if (!typeState.deleting && typeState.count >= currentPhrase.length) {
+      // Pause on completed phrase so visitors read it comfortably
+      delay = 1550
+    } else if (typeState.deleting && typeState.count === 0) {
+      delay = 240
+    }
+
+    const timeout = window.setTimeout(() => {
+      setTypeState((prev) => {
+        const phrase = phrases[prev.index % phrases.length] ?? ''
+        if (!prev.deleting) {
+          if (prev.count < phrase.length) {
+            return { ...prev, count: prev.count + 1 }
+          }
+          return { ...prev, deleting: true }
+        }
+        if (prev.count > 0) {
+          return { ...prev, count: prev.count - 1 }
+        }
+        return { index: (prev.index + 1) % phrases.length, count: 0, deleting: false }
+      })
+    }, delay)
+
+    return () => window.clearTimeout(timeout)
+  }, [phrases, reducedMotion, typeState])
+
+  const activePhrase = reducedMotion
+    ? hero.headlineAccent
+    : phrases[typeState.index % phrases.length] ?? hero.headlineAccent
+  const shownPhrase = reducedMotion ? activePhrase : activePhrase.slice(0, typeState.count)
+  const phraseDone = reducedMotion || (!typeState.deleting && typeState.count >= activePhrase.length)
+
   const { scrollYProgress } = useScroll({
     target: sectionRef,
     offset: ['start start', 'end start'],
@@ -67,26 +124,50 @@ export function HeroSection({ hero, site }: HeroSectionProps) {
             className="max-w-[34ch] font-display font-semibold leading-[1.24] tracking-[-0.015em] text-foreground/85"
             style={{ fontSize: 'clamp(1.35rem, 1.05rem + 1vw, 2rem)' }}
           >
-            {hero.headlineLead}{' '}
-            <span className="relative inline-block whitespace-nowrap text-primary">
-              <span>{hero.headlineAccent}</span>
-              <svg
-                viewBox="0 0 180 14"
-                fill="none"
-                preserveAspectRatio="none"
-                aria-hidden="true"
-                className="marker-underline pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full overflow-visible"
-              >
-                <path
-                  d="M3 10.5 C 44 4, 118 2.5, 177 8.5"
-                  stroke="currentColor"
-                  strokeWidth="3.2"
-                  strokeLinecap="round"
-                  pathLength="100"
+            <span className="sr-only">
+              {hero.headlineLead} {hero.headlineAccent} {hero.headlineTail}
+            </span>
+            {/* Line 1: fixed-height cycling phrase so line 2 never wiggles or shifts */}
+            <span className="block min-h-[1.35em] print:hidden" aria-hidden="true">
+              <span className="relative inline-block whitespace-nowrap text-primary">
+                <span>{shownPhrase}</span>
+                {phraseDone && (
+                  <svg
+                    key={typeState.index}
+                    viewBox="0 0 180 14"
+                    fill="none"
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    className="marker-underline pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full overflow-visible"
+                  >
+                    <path
+                      d="M3 10.5 C 44 4, 118 2.5, 177 8.5"
+                      stroke="currentColor"
+                      strokeWidth="3.2"
+                      strokeLinecap="round"
+                      pathLength="100"
+                    />
+                  </svg>
+                )}
+              </span>
+              {!reducedMotion && (
+                <span
+                  className={
+                    phraseDone
+                      ? 'typewriter-caret typewriter-caret--idle print-hide'
+                      : 'typewriter-caret print-hide'
+                  }
+                  aria-hidden="true"
                 />
-              </svg>
-            </span>{' '}
-            {hero.headlineTail}
+              )}
+            </span>
+            <span className="hidden print:inline" aria-hidden="true">
+              {hero.headlineLead}{' '}
+              <span className="text-primary">{hero.headlineAccent}</span>{' '}
+            </span>
+            <span className="block text-foreground/85 print:inline" aria-hidden="true">
+              {hero.headlineTail}
+            </span>
           </m.p>
 
           <m.p

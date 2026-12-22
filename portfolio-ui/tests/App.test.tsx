@@ -44,10 +44,13 @@ describe('portfolio-ui App', () => {
     expect(within(dialog).getByText('FinCoach AI')).toBeInTheDocument()
   })
 
-  it('shows all toolkit skills at once, filters by skill, and switches to Carbon theme', async () => {
+  it('defaults to Carbon, shows all toolkit skills, filters, and switches to Studio theme', async () => {
     window.__APP_CONFIG__ = { VITE_ENABLE_LIVE_GITHUB: 'false' }
     const user = userEvent.setup()
     render(<App />)
+
+    expect(document.documentElement.dataset.theme).toBe('graphite')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
 
     const toolkitRegion = screen.getByRole('heading', { level: 2, name: 'Toolkit.' }).closest('section') as HTMLElement
     // All 4 domains visible immediately without clicking tabs
@@ -61,11 +64,11 @@ describe('portfolio-ui App', () => {
 
     await user.click(screen.getByRole('button', { name: /Search/i }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByRole('textbox'), 'Switch to Carbon')
+    await user.type(within(dialog).getByRole('textbox'), 'Switch to Studio')
     await user.keyboard('{Enter}')
 
-    expect(document.documentElement.dataset.theme).toBe('graphite')
-    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    expect(document.documentElement.dataset.theme).toBe('alabaster')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
   })
 
   it('validates always-visible contact form before submitting', async () => {

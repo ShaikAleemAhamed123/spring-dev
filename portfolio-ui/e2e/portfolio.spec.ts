@@ -14,6 +14,7 @@ test.describe('portfolio-ui interactive E2E', () => {
     })
 
     await page.goto('/')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite')
     await expect(page.getByRole('heading', { level: 1 })).toHaveText('Aleem Ahamed Shaik')
     await expect(page.getByRole('heading', { level: 2, name: 'Work' })).toBeVisible()
 
@@ -101,22 +102,22 @@ test.describe('portfolio-ui interactive E2E', () => {
     expect(Math.abs(afterY - beforeY)).toBeLessThanOrEqual(4)
     expect(await slot.locator('article:visible').count()).toBe(1)
 
-    // Command palette theme switching to Carbon (dark, steel blue accent)
+    // Command palette theme switching from default Carbon (dark) to Studio (light)
     await page.getByRole('button', { name: /Search/i }).click()
     const palette = page.getByRole('dialog')
     await expect(palette).toBeVisible()
     if (SHOT_DIR && testInfo.project.name === 'desktop-chrome') {
       await page.waitForTimeout(200)
-      await page.screenshot({ path: `${SHOT_DIR}/v8-palette-light.png` })
+      await page.screenshot({ path: `${SHOT_DIR}/v9-palette-carbon.png` })
     }
-    await palette.getByRole('textbox').fill('Carbon')
+    await palette.getByRole('textbox').fill('Studio')
     await page.keyboard.press('Enter')
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite')
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'alabaster')
 
     if (SHOT_DIR && testInfo.project.name === 'desktop-chrome') {
       await page.locator('#hero').scrollIntoViewIfNeeded()
       await page.waitForTimeout(380)
-      await page.screenshot({ path: `${SHOT_DIR}/v7-carbon-top.png` })
+      await page.screenshot({ path: `${SHOT_DIR}/v9-studio-switched.png` })
     }
 
     // Project case study dialog

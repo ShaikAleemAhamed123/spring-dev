@@ -9,7 +9,7 @@ describe('theme resolver', () => {
   it('prefers stored user choice, then runtime env default, then config default', () => {
     expect(resolveInitialThemeId(themes, 'graphite', 'sandstone', false)).toBe('sandstone')
     expect(resolveInitialThemeId(themes, 'graphite', 'missing', false)).toBe('graphite')
-    expect(resolveInitialThemeId(themes, 'invalid', null, false)).toBe('alabaster')
+    expect(resolveInitialThemeId(themes, 'invalid', null, false)).toBe('graphite')
   })
 
   it('respects system light preference when enabled', () => {

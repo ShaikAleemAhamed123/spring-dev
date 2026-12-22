@@ -8,7 +8,7 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + shadcn/ui (`radix-nova`) + `m
 ## Key Features
 
 - **100% JSON-Driven Content (`content/*.json`):** Validated at build time with **Zod v4** (`0 kB` shipped to the browser); includes section toggles, feature flags, category taxonomy, declarative SVG architecture diagrams, and theme presets.
-- **Dynamic Multi-Theme Design System:** Switchable `alabaster` (**Studio**, default light), `graphite` (**Carbon**, dark), and `sandstone` (**Forest**, light) presets wired directly into shadcn/ui semantic CSS tokens.
+- **Dynamic Multi-Theme Design System:** Switchable `graphite` (**Carbon**, default dark), `alabaster` (**Studio**, light), and `sandstone` (**Forest**, light) presets wired directly into shadcn/ui semantic CSS tokens.
 - **Seamless Ambient Canvas & Master-Detail Work Showcase:** Single fixed `AmbientSceneCanvas` renders a cursor-reactive 3D wave lattice in the hero that transitions into calm off-screen concentric drafting arcs and a cursor-only micro-constellation below; **Toolkit** displays all `42` tools across `4` domains simultaneously; **Work** pairs a frosted master-detail switcher with an inline `Overview` / `Architecture` toggle and case-study dialog.
 - **`⌘K` / `Ctrl+K` Command Palette:** Jump to sections, open project dossiers, filter by skill, switch themes, copy email, or open Resume.
 - **Pluggable Contact Transport (`Option A`):** Strategy adapter supporting `mailto` (default — always-visible quick-note form opens a pre-filled email draft directly), `webhook` (e.g., Formspree/Web3Forms), and `api` (future backend returning RFC 9457 `ProblemDetail`).
@@ -60,7 +60,7 @@ To use a real project screenshot instead of the generated SVG schematic, place t
 | Key | Default | Purpose |
 | :--- | :--- | :--- |
 | `VITE_SITE_URL` | `site.json` `siteUrl` | Canonical URL for `<link rel="canonical">`, Open Graph, `robots.txt`, and `sitemap.xml` |
-| `VITE_DEFAULT_THEME` | `alabaster` | Environment-level default theme override (`alabaster`, `graphite`, `sandstone`) |
+| `VITE_DEFAULT_THEME` | `graphite` | Environment-level default theme override (`graphite`, `alabaster`, `sandstone`) |
 | `VITE_GITHUB_USERNAME` | `ShaikAleemAhamed123` | Optional GitHub handle override |
 | `VITE_ENABLE_LIVE_GITHUB` | `true` | Toggle client-side GitHub repo stats enrichment |
 | `VITE_CONTACT_MODE` | `mailto` | Contact transport: `mailto` \| `webhook` \| `api` |

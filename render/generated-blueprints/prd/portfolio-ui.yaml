@@ -14,7 +14,7 @@ services:
       - key: VITE_SITE_URL
         value: "https://portfolio-ui.onrender.com"
       - key: VITE_DEFAULT_THEME
-        value: "alabaster"
+        value: "graphite"
       - key: VITE_GITHUB_USERNAME
         value: "ShaikAleemAhamed123"
       - key: VITE_ENABLE_LIVE_GITHUB

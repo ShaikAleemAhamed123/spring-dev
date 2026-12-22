@@ -106,6 +106,7 @@ export interface HeroContent {
   headlineLead: string
   headlineAccent: string
   headlineTail: string
+  headlineCycle?: string[]
   statement: string
   highlightMetrics: MetricItem[]
   actions: Array<{

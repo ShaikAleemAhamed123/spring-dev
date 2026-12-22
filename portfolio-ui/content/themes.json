@@ -1,5 +1,5 @@
 {
-  "default": "alabaster",
+  "default": "graphite",
   "respectSystemPreference": false,
   "presets": {
     "alabaster": {

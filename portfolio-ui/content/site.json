@@ -26,7 +26,7 @@
       "Applied AI",
       "Deutsche Bank"
     ],
-    "themeColor": "#F8FAFC"
+    "themeColor": "#0C0F14"
   },
   "nav": [
     { "label": "Home", "href": "#hero", "sectionId": "hero" },
