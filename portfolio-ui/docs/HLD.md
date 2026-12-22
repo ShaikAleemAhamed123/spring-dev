@@ -46,6 +46,9 @@ flowchart LR
 | Contact backend | **Option A: Pluggable `ContactTransport`** | Ships cleanly with zero extra Render services (`mailto` default, `webhook`, or future `04-portfolio-api` via `api` mode with zero UI changes) |
 | Visual layer | **Declarative SVG + 2D `<canvas>`** | Crisp SVG schematics with interactive tooltips (zero diagram library weight) paired with a lightweight fixed `AmbientSceneCanvas` (pauses when hidden, static under `prefers-reduced-motion`) |
 | Motion library | **`motion` (`LazyMotion` + `domAnimation`)** | Spring physics and shared-element `layoutId` indicators inside a tight chunk budget, honoring `prefers-reduced-motion` |
+| Default theme | **`graphite` (`Carbon`, dark)** | Set consistently in `content/themes.json`, `content/site.json` (`themeColor: #0C0F14`), and all `render/values/*/portfolio-ui.yaml` (`VITE_DEFAULT_THEME`) |
+| Faro collector topology | **Single shared collector** | All three UIs reuse the repo-level `VITE_FARO_COLLECTOR_URL` secret (filtered by `app`/`env`) instead of provisioning per-UI secrets; production origin `https://portfolio-ui-j3y5.onrender.com` must be allowlisted in that app's CORS **Allowed origins** |
+| Visitor geolocation | **Double opt-in (`Level 3: City`, `prd` only)** | Controlled via public env var `VITE_FARO_TRACK_GEOLOCATION` (`"true"` in `prd`, `"false"` elsewhere) + Grafana Cloud **Settings → Geolocation**; IP-based MaxMind lookup (no browser prompt; VPN/proxy/carrier NAT reports egress city, not physical city) |
 
 ---
 
@@ -71,4 +74,4 @@ flowchart LR
 - **Pull Requests (`pr-checks.yml`):** `detect_changes.py` discovers `portfolio-ui/package.json` and runs `node-ci.yml` (`npm ci`, `lint`, `test`, `build`); `render/render.py check` validates all 24 Blueprints (20 `image` + 4 `static`) and secret mappings.
 - **Releases (`main.yml`):** Manual `workflow_dispatch` runs `node-ci.yml`, skips Docker/GHCR, and executes `deploy-static` → `render-deploy.yml` (`sync-env` + `trigger-deploy` with git SHA `commitId` when applicable).
 - **Performance (`perf-test.yml`):** Discovers `perf-tests/services/portfolio-ui.js`, runs `npm run perf:budget`, previews locally on `:5175` (or queries Render `serviceDetails.url` on `perf`), and executes k6 availability/header checks.
-- **Observability:** `@grafana/faro-web-sdk` + `@grafana/faro-web-tracing` emit Web Vitals, UI errors, API measurements, and UX events (`theme_switch`, `command_palette_open`, `project_dossier_open`, `skill_filter`, `contact_copy`, `contact_submit`) when `VITE_FARO_COLLECTOR_URL` is configured.
+- **Observability:** `@grafana/faro-web-sdk` + `@grafana/faro-web-tracing` are lazy-loaded via dynamic `import()` and emit Web Vitals, UI errors, API measurements, and UX events (`theme_switch`, `command_palette_open`, `project_dossier_open`, `skill_filter`, `contact_copy`, `contact_submit`) when the shared `VITE_FARO_COLLECTOR_URL` secret is configured. Production enables `VITE_FARO_TRACK_GEOLOCATION: "true"` (paired with Grafana Cloud **Level 3: City**); browser ad/tracker blockers (`(blocked:other)`) fail silently without affecting UX, and VPN/proxy/carrier-NAT traffic reflects the exit gateway's city.
