@@ -103,12 +103,22 @@ before discovering services.
 
 ## CI/CD and manual Render operations
 
+### Day-to-day `Monorepo Pipeline` (`main.yml`) cheat sheet
+
+| Action | `push-images` | `deploy` | `sync-env` | `image-tag` |
+| :--- | :--- | :--- | :--- | :--- |
+| **Normal release** | `true` | `true` | `false` *(deploy always syncs first)* | `""` |
+| **Sync env/secrets only** *(skips CI & image builds)* | `false` | `false` | `true` | `""` |
+| **SHA rollback / promote** *(skips CI & image builds)* | `false` | `true` | `false` *(deploy always syncs first)* | `<full-40-char-sha>` |
+| **Build images only** *(skips Render)* | `true` | `false` | `false` | `""` |
+
 - **Deploy one or more services in one environment:**
   Run **Monorepo Pipeline** (`.github/workflows/main.yml`) with
   `environment=<env>` and `service=all` or a comma-separated folder list, e.g.
   `03-fintech-banking-core,banking-ui`. The workflow runs Maven/Node CI for the
-  selected services, pushes GHCR images, and invokes `render-deploy.yml` for each
-  selected service in parallel (backends and UIs can be deployed together in one
+  selected services, pushes GHCR images (automatically skipped for
+  `runtime: static` sites), and invokes `render-deploy.yml` for each selected
+  service in parallel (backends and UIs can be deployed together in one
   dispatch).
 - **Sync public env vars + secrets manually without deploying:**
   Run either **Monorepo Pipeline** (`.github/workflows/main.yml`) with
@@ -124,14 +134,20 @@ before discovering services.
   secrets before triggering the Render deploy, so value/secret changes in Git
   propagate with the pipeline. Its steps call `render/deploy.py` subcommands
   (`resolve-target`, `resolve-service-id`, `sync-env`, `trigger-deploy`) so the
-  workflow remains orchestration-only. **Structural changes** (service
-  name/plan/health check/image definition/groups) still require a Render
-  Blueprint sync for the affected `render/generated-blueprints/<env>/<service>.yaml`.
-- **Missing/empty secrets** are skipped with a warning; they never overwrite an
-  existing Render value with an empty string. Optional banking mail secrets
-  (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and sender
-  `SPRING_MAIL_USERNAME`) and observability secrets can be omitted per
-  environment.
+  workflow remains orchestration-only. **Structural changes** (`routes`,
+  `headers`, `healthCheckPath`, `plan`, `buildCommand`, `staticPublishPath`,
+  `autoDeployTrigger`, service name/image repo) require a **Manual Sync** on
+  Render for the affected `render/generated-blueprints/<env>/<service>.yaml`
+  because Render REST API v1 has no endpoint to trigger a Blueprint sync. If
+  the same PR adds a new secret, run `main.yml` (`push-images=false`,
+  `deploy=false`, `sync-env=true`) first -> click **Manual Sync** in Render ->
+  then run `main.yml` (`deploy=true`).
+- **Missing/empty secrets** are skipped with an explicit `::warning::`
+  (reporting whether Render still holds an existing value or neither side is
+  set); they never overwrite an existing Render value with an empty string.
+  Optional banking mail secrets (`GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`,
+  `GMAIL_REFRESH_TOKEN`, and sender `SPRING_MAIL_USERNAME`) and observability
+  secrets can be omitted per environment.
 
 ## First-time environment launch runbook
 
@@ -181,7 +197,10 @@ Google Cloud Console.
    and merge/push so Render can read the commit from the branch linked to its
    Blueprint.
 
-### 3. Build and push initial GHCR images
+### 3. Build and push initial GHCR images (Docker services only)
+
+Skip this step for `runtime: static` sites (e.g. `portfolio-ui`); `main.yml`
+automatically skips `docker-ghcr` for them even when `push-images: true`.
 
 Run **Monorepo Pipeline** (`.github/workflows/main.yml`) with:
 
@@ -221,15 +240,20 @@ For example:
 
 Point each Blueprint at the branch containing the committed files (merge to
 `main` first if Render is linked to `main`). Syncing creates/updates the Render
-service using the name, plan, image URL, health check, and public values from
-the Blueprint. Verify Render did not create a suffixed duplicate service when
-adopting an existing service name. `sync: false` secrets are not populated by
-Blueprint sync; step 5 handles them.
+service using the name, plan, image URL, health check, `autoDeployTrigger: "off"`,
+and public values from the Blueprint. After registering, set **Blueprint
+Auto-Sync: No** in Render's Dashboard Settings on `prd` (Dashboard-only toggle;
+no YAML key exists) so only `main.yml` drives releases and **Manual Sync** is
+used intentionally for structural changes. Verify Render did not create a
+suffixed duplicate service when adopting an existing service name. `sync: false`
+secrets are not populated by Blueprint sync; step 5 handles them.
 
 ### 5. Sync public env vars and secrets without deploying
 
-Run **Render Deploy** (`.github/workflows/render-deploy.yml`) once per service
-that needs env-var/secret sync, with:
+Either run **Monorepo Pipeline** (`.github/workflows/main.yml`) with
+`push-images=false`, `deploy=false`, `sync-env=true` (skips CI & image builds),
+or run **Render Deploy** (`.github/workflows/render-deploy.yml`) once per
+service that needs env-var/secret sync, with:
 
 | Input | Value |
 | :--- | :--- |
