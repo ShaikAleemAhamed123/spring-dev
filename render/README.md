@@ -80,7 +80,17 @@ python3 render/render.py
 
 # Validate values, blueprint drift, and secret mappings (used by PR Checks + main.yml)
 python3 render/render.py check
+
+# Optional one-time setup: auto-regenerate & stage blueprints on commit
+git config core.hooksPath .githooks
 ```
+
+[`.githooks/pre-commit`](../.githooks/pre-commit) runs `python3 render/render.py`,
+stages `render/generated-blueprints/`, and runs `python3 render/render.py check`
+whenever changes under `render/values/`, `render/blueprint*.template.yaml`,
+`render/helpers.py`, or `render/render.py` are staged. It aborts if unstaged or
+untracked Render source files would skew generation, and validates drift if
+`render/generated-blueprints/` is staged alone (blocking accidental hand-edits).
 
 PR Checks runs `python3 render/render.py check`; the Monorepo Pipeline also runs it
 before discovering services.
