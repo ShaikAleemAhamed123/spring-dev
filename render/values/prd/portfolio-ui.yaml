@@ -6,7 +6,7 @@ buildCommand: npm ci && npm run build
 staticPublishPath: dist
 publicEnvVars:
   NODE_VERSION: "22"
-  VITE_SITE_URL: https://portfolio-ui.onrender.com
+  VITE_SITE_URL: https://portfolio-ui-j3y5.onrender.com
   VITE_DEFAULT_THEME: graphite
   VITE_GITHUB_USERNAME: ShaikAleemAhamed123
   VITE_ENABLE_LIVE_GITHUB: "true"
