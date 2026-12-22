@@ -192,19 +192,22 @@ def cmd_sync_env() -> None:
         if isinstance(env_var, dict) and env_var.get("sync") is False
     ]
     requested_keys = list(dict.fromkeys(sync_false_keys + explicit_keys))
+    empty_mapped_keys: list[str] = []
     for requested_key in requested_keys:
         if requested_key not in gh_secrets:
             print(
                 f"::warning::Secret {requested_key} is declared for {service_name} "
                 f"but not mapped in render-deploy.yml env (add {SECRET_PREFIX}{requested_key})"
             )
+        elif not gh_secrets.get(requested_key):
+            empty_mapped_keys.append(requested_key)
 
     keys_to_sync = [
         requested_key
         for requested_key in requested_keys
         if gh_secrets.get(requested_key)
     ]
-    if not blueprint_values and not keys_to_sync:
+    if not blueprint_values and not keys_to_sync and not empty_mapped_keys:
         return
 
     existing = render_request("get", f"/services/{service_id}/env-vars?limit=100", key)
@@ -213,6 +216,19 @@ def cmd_sync_env() -> None:
         env_var = item.get("envVar") if isinstance(item, dict) and item.get("envVar") else item
         if isinstance(env_var, dict) and env_var.get("key"):
             merged[env_var["key"]] = env_var.get("value", "")
+    for empty_key in empty_mapped_keys:
+        if empty_key in merged and merged[empty_key] != "":
+            print(
+                f"::warning::Secret {empty_key} is empty in GitHub Secrets for {service_name}; "
+                "keeping existing Render value"
+            )
+        else:
+            print(
+                f"::warning::Secret {empty_key} is empty in GitHub Secrets and not set on Render "
+                f"for {service_name}; skipping"
+            )
+    if not blueprint_values and not keys_to_sync:
+        return
     before = dict(merged)
     merged.update(blueprint_values)
     for secret_key in keys_to_sync:
