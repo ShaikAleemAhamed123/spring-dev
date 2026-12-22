@@ -181,7 +181,7 @@ export function CommandPalette({
         }
       }}
     >
-      <DialogContent className="liquid-modal max-w-xl gap-3 overflow-hidden p-0" showCloseButton={false}>
+      <DialogContent className="liquid-modal max-w-xl gap-3 overflow-hidden rounded-[22px] p-0" showCloseButton={false}>
         <DialogHeader className="sr-only">
           <DialogTitle>{data.site.labels.commandTrigger}</DialogTitle>
           <DialogDescription>{data.site.labels.commandPlaceholder}</DialogDescription>

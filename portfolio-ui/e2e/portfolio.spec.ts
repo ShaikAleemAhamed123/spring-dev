@@ -105,6 +105,10 @@ test.describe('portfolio-ui interactive E2E', () => {
     await page.getByRole('button', { name: /Search/i }).click()
     const palette = page.getByRole('dialog')
     await expect(palette).toBeVisible()
+    if (SHOT_DIR && testInfo.project.name === 'desktop-chrome') {
+      await page.waitForTimeout(200)
+      await page.screenshot({ path: `${SHOT_DIR}/v8-palette-light.png` })
+    }
     await palette.getByRole('textbox').fill('Carbon')
     await page.keyboard.press('Enter')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'graphite')
@@ -120,6 +124,10 @@ test.describe('portfolio-ui interactive E2E', () => {
       await page.locator('#projects').scrollIntoViewIfNeeded()
       await page.getByRole('button', { name: /Full case study/i }).click()
       await expect(page.getByRole('dialog')).toBeVisible()
+      if (SHOT_DIR && testInfo.project.name === 'desktop-chrome') {
+        await page.waitForTimeout(250)
+        await page.screenshot({ path: `${SHOT_DIR}/v8-modal-carbon.png` })
+      }
       await page.keyboard.press('Escape')
       await expect(page.getByRole('dialog')).toBeHidden()
     } else {

@@ -231,8 +231,8 @@
 /* Realistic modern frosted glass panel — crisp single hairline border, no chalky white rims */
 .studio-frame {
   background-color: var(--glass-bg);
-  backdrop-filter: blur(20px) saturate(145%);
   -webkit-backdrop-filter: blur(20px) saturate(145%);
+  backdrop-filter: blur(20px) saturate(145%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
@@ -394,16 +394,16 @@
 
 .glass-surface {
   background-color: var(--glass-bg-strong);
-  backdrop-filter: blur(22px) saturate(150%);
   -webkit-backdrop-filter: blur(22px) saturate(150%);
+  backdrop-filter: blur(22px) saturate(150%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-shadow);
 }
 
 .glass-pill {
   background-color: var(--glass-bg-pill);
-  backdrop-filter: blur(16px) saturate(145%);
   -webkit-backdrop-filter: blur(16px) saturate(145%);
+  backdrop-filter: blur(16px) saturate(145%);
   border: 1px solid var(--glass-border);
   box-shadow: var(--glass-pill-shadow);
 }
@@ -433,58 +433,61 @@
 
 /* Modern floating frosted nav capsule & subtle elevated active pill */
 .ios-nav-track {
-  background-color: color-mix(in srgb, var(--card) 48%, transparent);
-  backdrop-filter: blur(20px) saturate(150%);
-  -webkit-backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    0 1px 2px rgba(17, 19, 24, 0.04),
-    0 6px 18px -12px rgba(17, 19, 24, 0.14);
+  background-color: rgba(246, 247, 249, 0.56);
+  -webkit-backdrop-filter: blur(36px) saturate(170%);
+  backdrop-filter: blur(36px) saturate(170%);
+  border: 1px solid rgba(17, 19, 24, 0.08);
+  box-shadow: 0 2px 10px -4px rgba(17, 19, 24, 0.08);
+}
+
+.dark .ios-nav-track {
+  background-color: rgba(28, 29, 32, 0.62);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 4px 16px -6px rgba(0, 0, 0, 0.45);
 }
 
 .ios-active-pill {
-  background-color: color-mix(in srgb, var(--card) 86%, transparent);
-  border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
-  box-shadow:
-    0 1px 3px rgba(17, 19, 24, 0.07),
-    0 1px 1px rgba(17, 19, 24, 0.03);
+  background-color: rgba(255, 255, 255, 0.84);
+  border: 1px solid rgba(17, 19, 24, 0.07);
+  box-shadow: 0 1px 3px rgba(17, 19, 24, 0.08);
 }
 
 .dark .ios-active-pill {
-  background-color: rgba(255, 255, 255, 0.11);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 2px 6px rgba(0, 0, 0, 0.35);
+  background-color: rgba(255, 255, 255, 0.13);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
 }
 
+/* Deep Instagram-style smoked glass for floating overlays (header, dialogs, command palette, mobile sheet) */
 .liquid-modal {
-  background-color: color-mix(in srgb, var(--card) 82%, transparent);
-  backdrop-filter: blur(24px) saturate(150%);
-  -webkit-backdrop-filter: blur(24px) saturate(150%);
-  border: 1px solid var(--glass-border);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim),
-    0 24px 60px -20px rgba(17, 19, 24, 0.24);
+  background-color: rgba(248, 249, 251, 0.72);
+  -webkit-backdrop-filter: blur(42px) saturate(165%);
+  backdrop-filter: blur(42px) saturate(165%);
+  border-color: rgba(17, 19, 24, 0.08);
+  box-shadow: 0 24px 64px -20px rgba(17, 19, 24, 0.22);
 }
 
 .dark .liquid-modal {
-  background-color: rgba(19, 23, 32, 0.82);
-  box-shadow:
-    inset 0 1px 0 var(--glass-rim),
-    0 28px 70px -22px rgba(0, 0, 0, 0.72);
+  background-color: rgba(28, 28, 30, 0.72);
+  border-color: rgba(255, 255, 255, 0.08);
+  box-shadow: 0 28px 72px -20px rgba(0, 0, 0, 0.72);
 }
 
-/* ---------- Modern Web Guidance: shrinking frosted sticky header ---------- */
+/* ---------- Modern Web Guidance: shrinking deep-smoked sticky header ---------- */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background-color: color-mix(in srgb, var(--background) 62%, transparent);
-  backdrop-filter: blur(18px) saturate(145%);
-  -webkit-backdrop-filter: blur(18px) saturate(145%);
-  border-bottom: 1px solid var(--glass-border);
+  background-color: rgba(244, 245, 248, 0.6);
+  -webkit-backdrop-filter: blur(36px) saturate(170%);
+  backdrop-filter: blur(36px) saturate(170%);
+  border-bottom: 1px solid rgba(17, 19, 24, 0.07);
   transition: box-shadow 220ms ease, background-color 220ms ease;
+}
+
+.dark .site-header {
+  background-color: rgba(16, 17, 21, 0.62);
+  border-bottom-color: rgba(255, 255, 255, 0.07);
 }
 
 .site-header-inner {
@@ -493,8 +496,13 @@
 }
 
 .site-header.is-scrolled {
-  background-color: color-mix(in srgb, var(--background) 74%, transparent);
-  box-shadow: 0 8px 24px -20px rgba(17, 19, 24, 0.18);
+  background-color: rgba(246, 247, 249, 0.7);
+  box-shadow: 0 8px 24px -18px rgba(17, 19, 24, 0.16);
+}
+
+.dark .site-header.is-scrolled {
+  background-color: rgba(20, 21, 24, 0.72);
+  box-shadow: 0 10px 28px -18px rgba(0, 0, 0, 0.65);
 }
 
 .site-header.is-scrolled .site-header-inner {
@@ -699,8 +707,8 @@
   .liquid-inset {
     background: #ffffff !important;
     background-image: none !important;
-    backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
     box-shadow: none !important;
   }
 

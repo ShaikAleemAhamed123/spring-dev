@@ -130,7 +130,7 @@ export function Header({
                 <Menu className="size-4" />
               </Button>
             </SheetTrigger>
-            <SheetContent side="right" className="w-80">
+            <SheetContent side="right" className="liquid-modal w-80">
               <SheetTitle className="font-display text-lg font-semibold">{site.name}</SheetTitle>
               <p className="font-mono text-[11px] text-muted-foreground">
                 {site.company} · {site.location}
