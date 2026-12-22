@@ -25,8 +25,12 @@ on:
         description: 'Trigger Render deployment after CI/image steps pass'
         type: boolean
         default: true
+      sync-env:
+        description: 'Sync Render env vars/secrets even when deploy is false (skips CI & image builds when deploy=false and push-images=false)'
+        type: boolean
+        default: false
       image-tag:
-        description: 'Optional existing image tag (e.g. git SHA) to deploy without rebuilding images'
+        description: 'Optional existing image tag (e.g. git SHA) to deploy/rollback without running CI or rebuilding images'
         type: string
         default: ''
 
@@ -69,7 +73,10 @@ jobs:
 
   maven-ci:
     needs: discover
-    if: needs.discover.outputs.has_maven == 'true'
+    if: >-
+      needs.discover.outputs.has_maven == 'true' &&
+      inputs.image-tag == '' &&
+      (inputs.push-images || inputs.deploy)
     strategy:
       fail-fast: false
       matrix:
@@ -80,7 +87,10 @@ jobs:
 
   node-ci:
     needs: discover
-    if: needs.discover.outputs.has_node == 'true'
+    if: >-
+      needs.discover.outputs.has_node == 'true' &&
+      inputs.image-tag == '' &&
+      (inputs.push-images || inputs.deploy)
     strategy:
       fail-fast: false
       matrix:
@@ -112,11 +122,12 @@ jobs:
     needs: [discover, maven-ci, node-ci, docker-ghcr]
     if: >-
       !cancelled() &&
-      inputs.deploy &&
+      (inputs.deploy || inputs.sync-env) &&
+      needs.discover.result == 'success' &&
       needs.discover.outputs.has_docker == 'true' &&
       (needs.maven-ci.result == 'success' || needs.maven-ci.result == 'skipped') &&
       (needs.node-ci.result == 'success' || needs.node-ci.result == 'skipped') &&
-      (needs.docker-ghcr.result == 'success' || (!inputs.push-images || inputs.image-tag != '') && needs.docker-ghcr.result == 'skipped')
+      (needs.docker-ghcr.result == 'success' || ((!inputs.push-images || inputs.image-tag != '') && needs.docker-ghcr.result == 'skipped'))
     strategy:
       fail-fast: false
       matrix:
@@ -126,16 +137,17 @@ jobs:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
       image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
-      deploy: true
+      deploy: ${{ inputs.deploy }}
     secrets: inherit
 
   deploy-static:
     needs: [discover, node-ci]
     if: >-
       !cancelled() &&
-      inputs.deploy &&
+      (inputs.deploy || inputs.sync-env) &&
+      needs.discover.result == 'success' &&
       needs.discover.outputs.has_static == 'true' &&
-      needs.node-ci.result == 'success'
+      (needs.node-ci.result == 'success' || ((inputs.image-tag != '' || (!inputs.push-images && !inputs.deploy)) && needs.node-ci.result == 'skipped'))
     strategy:
       fail-fast: false
       matrix:
@@ -145,5 +157,5 @@ jobs:
       service: ${{ matrix.service }}
       environment: ${{ inputs.environment }}
       image-tag: ${{ inputs.image-tag != '' && inputs.image-tag || (inputs.push-images && github.sha || '') }}
-      deploy: true
+      deploy: ${{ inputs.deploy }}
     secrets: inherit

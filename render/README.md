@@ -111,7 +111,9 @@ before discovering services.
   selected service in parallel (backends and UIs can be deployed together in one
   dispatch).
 - **Sync public env vars + secrets manually without deploying:**
-  Run **Render Deploy** (`.github/workflows/render-deploy.yml`) with
+  Run either **Monorepo Pipeline** (`.github/workflows/main.yml`) with
+  `push-images=false`, `deploy=false`, `sync-env=true` (skips CI & image
+  builds) or **Render Deploy** (`.github/workflows/render-deploy.yml`) with
   `environment=<env>`, `service=<folder or Render service name>`, and
   `deploy=false`. It reads the matching
   `render/generated-blueprints/<env>/<service>.yaml`, merges public `value:` env vars and
