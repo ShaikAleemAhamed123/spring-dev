@@ -105,3 +105,9 @@ cd ~/dev/portfolio-ui && npm run dev
 2. **N+1 query fix & SQL `EXPLAIN`**: Demonstrated in `WalletQueryService` & `NPlusOneAndExplainTest` (asserting Hibernate statement count drops from `1 + N` to `1` via `JOIN FETCH` and `@EntityGraph`, plus `/api/wallets/explain-demo`).
 3. **Optimistic (`@Version`) vs. Pessimistic (`PESSIMISTIC_WRITE`) locking**: Demonstrated in `WalletService` & `WalletLockingConcurrencyTest` (concurrent `@Version` updates throw `OptimisticLockingFailureException` -> HTTP 409; concurrent `PESSIMISTIC_WRITE` transfers serialize with deterministic lock ordering to avoid deadlocks).
 4. **Tomcat + HikariCP thread/connection pool sizing**: Configured in `application.yml` (`server.tomcat.threads.max`, `hikari.maximum-pool-size`, `connection-timeout`, `leak-detection-threshold`), exposed at `/api/diagnostics/pools`, and decoupled from slow downstream calls via bounded `@Async`.
+
+## Architecture & Knowledge Base
+
+- **High-Level Design:** [`docs/HLD.md`](./docs/HLD.md)
+- **Low-Level Design:** [`docs/LLD.md`](./docs/LLD.md)
+- **Engineering Learnings & Gotchas:** [`docs/LEARNINGS.md`](./docs/LEARNINGS.md) — living knowledge base covering Docker networking, local observability, frontend runtime config, Grafana Faro, Render GitOps, CI/CD, and Spring Boot lessons.
