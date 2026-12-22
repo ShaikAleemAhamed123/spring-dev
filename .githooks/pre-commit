@@ -1,0 +1,51 @@
+#!/bin/sh
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+# Inputs that determine render/generated-blueprints/** output.
+source_paths="render/values render/blueprint.template.yaml render/blueprint.static.template.yaml render/helpers.py render/render.py"
+
+# shellcheck disable=SC2086
+staged_sources="$(git diff --cached --name-only -- $source_paths)"
+staged_generated="$(git diff --cached --name-only -- render/generated-blueprints)"
+
+if [ -z "$staged_sources" ] && [ -z "$staged_generated" ]; then
+  exit 0
+fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  echo "pre-commit: python3 is required to validate/regenerate Render blueprints." >&2
+  exit 1
+fi
+
+if [ -n "$staged_sources" ]; then
+  # Refuse to mix unstaged or untracked Render source files into generated output.
+  # shellcheck disable=SC2086
+  unstaged_sources="$(git diff --name-only -- $source_paths)"
+  untracked_sources="$(git ls-files --others --exclude-standard -- render/values)"
+  if [ -n "$unstaged_sources" ] || [ -n "$untracked_sources" ]; then
+    echo "pre-commit: unstaged or untracked Render source file(s) detected:" >&2
+    if [ -n "$unstaged_sources" ]; then
+      printf '%s\n' "$unstaged_sources" | sed 's/^/  /' >&2
+    fi
+    if [ -n "$untracked_sources" ]; then
+      printf '%s\n' "$untracked_sources" | sed 's/^/  /' >&2
+    fi
+    echo "Stage or stash them before committing so generated blueprints match staged inputs." >&2
+    exit 1
+  fi
+
+  echo "pre-commit: regenerating Render blueprints from staged sources..."
+  if ! python3 render/render.py; then
+    echo "pre-commit: render/render.py failed (ensure dependencies are installed: python3 -m pip install -r requirements.txt)." >&2
+    exit 1
+  fi
+  git add -- render/generated-blueprints
+fi
+
+if ! python3 render/render.py check; then
+  echo "pre-commit: Render blueprint check failed. Do not hand-edit render/generated-blueprints/." >&2
+  exit 1
+fi
