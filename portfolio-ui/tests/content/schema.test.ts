@@ -40,9 +40,9 @@ describe('content/*.json schemas and SEO generation', () => {
 
   it('emits escaped SEO metadata and JSON-LD Person schema', () => {
     const site = validatePortfolioContent(contentDir, publicDir)
-    const html = buildSeoMetaHtml(site, 'https://portfolio-ui.onrender.com')
+    const html = buildSeoMetaHtml(site, 'https://portfolio-ui-j3y5.onrender.com')
     expect(html).toContain('<title>Aleem Ahamed Shaik')
-    expect(html).toContain('rel="canonical" href="https://portfolio-ui.onrender.com"')
+    expect(html).toContain('rel="canonical" href="https://portfolio-ui-j3y5.onrender.com"')
     expect(html).toContain('application/ld+json')
     expect(html).toContain('"@type":"Person"')
   })
