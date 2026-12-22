@@ -44,19 +44,24 @@ describe('portfolio-ui App', () => {
     expect(within(dialog).getByText('FinCoach AI')).toBeInTheDocument()
   })
 
-  it('switches themes via command palette and switches toolkit domain tabs', async () => {
+  it('shows all toolkit skills at once, filters by skill, and switches to Carbon theme', async () => {
     window.__APP_CONFIG__ = { VITE_ENABLE_LIVE_GITHUB: 'false' }
     const user = userEvent.setup()
     render(<App />)
 
-    const toolkitTabs = screen.getByRole('tablist', { name: 'Skill domains' })
-    await user.click(within(toolkitTabs).getByRole('tab', { name: /Frontend & UI/i }))
-    const toolkitRegion = toolkitTabs.closest('section') as HTMLElement
-    expect(await within(toolkitRegion).findByRole('button', { name: /^React\b/i })).toBeInTheDocument()
+    const toolkitRegion = screen.getByRole('heading', { level: 2, name: 'Toolkit.' }).closest('section') as HTMLElement
+    // All 4 domains visible immediately without clicking tabs
+    expect(within(toolkitRegion).getByRole('button', { name: /^Java\b/i })).toBeInTheDocument()
+    expect(within(toolkitRegion).getByRole('button', { name: /^React\b/i })).toBeInTheDocument()
+    expect(within(toolkitRegion).getByRole('button', { name: /^Kubernetes\b/i })).toBeInTheDocument()
+    expect(within(toolkitRegion).getByRole('button', { name: /^Vertex AI\b/i })).toBeInTheDocument()
+
+    await user.click(within(toolkitRegion).getByRole('button', { name: /^Kubernetes\b/i }))
+    expect(within(toolkitRegion).getByText(/Filtering Work by/i)).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: /Search/i }))
     const dialog = await screen.findByRole('dialog')
-    await user.type(within(dialog).getByRole('textbox'), 'Switch to Obsidian')
+    await user.type(within(dialog).getByRole('textbox'), 'Switch to Carbon')
     await user.keyboard('{Enter}')
 
     expect(document.documentElement.dataset.theme).toBe('graphite')

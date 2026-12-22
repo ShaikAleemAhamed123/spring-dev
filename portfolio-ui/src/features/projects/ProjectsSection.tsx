@@ -3,6 +3,7 @@ import { AnimatePresence, m } from 'motion/react'
 import { ArrowUpRight, ExternalLink, Search, Star, X } from 'lucide-react'
 import { ArchitectureDiagram } from '@/components/common/ArchitectureDiagram'
 import { TechIcon } from '@/components/common/TechIcon'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ProjectDossierDialog } from '@/features/projects/ProjectDossierDialog'
@@ -127,7 +128,7 @@ export function ProjectsSection({
               onChange={(event) => setSearch(event.target.value)}
               placeholder={projects.searchPlaceholder}
               aria-label={projects.searchPlaceholder}
-              className="h-10 w-full rounded-md border border-border bg-card pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary sm:w-64"
+              className="glass-pill h-10 w-full rounded-md pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-primary sm:w-64"
             />
           </div>
         </div>
@@ -147,14 +148,14 @@ export function ProjectsSection({
                     'tactile-press relative shrink-0 snap-start rounded-md px-4 py-2 text-sm font-medium',
                     selected
                       ? 'text-primary-foreground'
-                      : 'border border-border bg-card text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+                      : 'glass-pill text-muted-foreground hover:border-foreground/30 hover:text-foreground'
                   )}
                 >
                   {selected && (
                     <m.span
                       layoutId="projects-cat-pill"
                       transition={{ type: 'spring', stiffness: 460, damping: 34 }}
-                      className="absolute inset-0 rounded-md bg-primary"
+                      className="absolute inset-0 rounded-md bg-primary shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
                       aria-hidden="true"
                     />
                   )}
@@ -258,41 +259,41 @@ export function ProjectsSection({
               })}
             </div>
 
-            {/* Clean flat preview stage — zero tilt, zero wash over text */}
+            {/* Clean flat preview stage — aurora-tinted glass with sliding view pill */}
             {previewProject && (
-              <div className="hidden bg-card/75 lg:col-span-7 lg:flex lg:flex-col">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-subtle/40 px-6 py-3.5">
+              <GlassSpotlight className="hidden bg-card/18 lg:col-span-7 lg:flex lg:flex-col">
+                <div className="liquid-inset relative z-10 flex flex-wrap items-center justify-between gap-3 border-b px-6 py-3.5">
                   <span className="font-mono text-xs font-semibold text-primary">
                     Case {previewProject.index}
                     <span className="font-normal text-muted-foreground">
                       {' '}· {previewProject.role}
                     </span>
                   </span>
-                  <div className="inline-flex rounded-md border border-border bg-background p-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setStageView('overview')}
-                      className={cn(
-                        'tactile-press rounded px-3 py-1 text-xs font-semibold',
-                        stageView === 'overview'
-                          ? 'bg-foreground text-background'
-                          : 'text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      Overview
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setStageView('architecture')}
-                      className={cn(
-                        'tactile-press rounded px-3 py-1 text-xs font-semibold',
-                        stageView === 'architecture'
-                          ? 'bg-foreground text-background'
-                          : 'text-muted-foreground hover:text-foreground'
-                      )}
-                    >
-                      Architecture
-                    </button>
+                  <div className="liquid-chip inline-flex rounded-md border p-0.5">
+                    {(['overview', 'architecture'] as const).map((view) => {
+                      const active = stageView === view
+                      return (
+                        <button
+                          key={view}
+                          type="button"
+                          onClick={() => setStageView(view)}
+                          className={cn(
+                            'tactile-press relative rounded px-3 py-1 text-xs font-semibold capitalize',
+                            active ? 'text-background' : 'text-muted-foreground hover:text-foreground'
+                          )}
+                        >
+                          {active && (
+                            <m.span
+                              layoutId="stage-view-pill"
+                              transition={{ type: 'spring', stiffness: 440, damping: 32 }}
+                              className="absolute inset-0 rounded bg-foreground"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="relative z-10">{view}</span>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
 
@@ -303,7 +304,7 @@ export function ProjectsSection({
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: direction * -16 }}
                     transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                    className="flex flex-1 flex-col gap-5 p-6"
+                    className="relative z-10 flex flex-1 flex-col gap-5 p-6"
                   >
                     <div>
                       <h3 className="font-display text-2xl font-bold tracking-[-0.02em] text-foreground">
@@ -317,7 +318,7 @@ export function ProjectsSection({
                     {stageView === 'overview' ? (
                       <>
                         {previewProject.metrics.length > 0 && (
-                          <div className="grid divide-y divide-border border border-border bg-subtle/35 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                          <div className="liquid-inset grid divide-y divide-border/70 rounded border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
                             {previewProject.metrics.map((metric) => (
                               <div key={metric.label} className="px-4 py-3">
                                 <p className="font-display text-xl font-bold tracking-tight text-foreground tabular-nums">
@@ -375,8 +376,8 @@ export function ProjectsSection({
                             className={cn(
                               'tech-chip-pop inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[13px] font-medium',
                               isFiltered
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-background text-foreground hover:border-primary'
+                                ? 'border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                                : 'liquid-chip border text-foreground hover:border-primary'
                             )}
                           >
                             <TechIcon name={tag} tinted={!isFiltered} className="size-3.5" />
@@ -396,7 +397,7 @@ export function ProjectsSection({
                         <Button
                           type="button"
                           onClick={() => openProject(previewProject)}
-                          className="tactile-press gap-1.5 rounded-md text-sm font-semibold"
+                          className="tactile-press shimmer-btn gap-1.5 rounded-md text-sm font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]"
                         >
                           <span>Full case study</span>
                           <ArrowUpRight className="size-4" />
@@ -437,7 +438,7 @@ export function ProjectsSection({
                     </div>
                   </m.article>
                 </AnimatePresence>
-              </div>
+              </GlassSpotlight>
             )}
           </div>
         )}

@@ -6,44 +6,48 @@ interface AmbientSceneCanvasProps {
   isDark: boolean
 }
 
-interface DriftParticle {
+interface ConstellationNode {
   x: number
   y: number
   z: number
   vx: number
   vy: number
   size: number
-  isSecondary: boolean
+  isAccent: boolean
 }
 
-function makeParticles(count: number): DriftParticle[] {
-  const list: DriftParticle[] = []
-  let seed = 4219
+function makeConstellationNodes(count: number): ConstellationNode[] {
+  const list: ConstellationNode[] = []
+  let seed = 8831
   const rand = () => {
     seed = (seed * 1664525 + 1013904223) >>> 0
     return seed / 4294967296
   }
   for (let i = 0; i < count; i += 1) {
+    // Bias slightly toward outer margins so center prose stays ultra-quiet
+    const rawX = rand()
+    const x = i % 3 === 0 ? rawX : rawX < 0.5 ? rawX * 0.62 : 0.69 + (rawX - 0.5) * 0.62
     list.push({
-      x: rand(),
+      x,
       y: rand(),
-      z: 0.25 + rand() * 0.75,
-      vx: (rand() - 0.5) * 0.00018,
-      vy: (rand() - 0.5) * 0.00012 - 0.00004,
-      size: 1.4 + rand() * 2.2,
-      isSecondary: rand() > 0.55,
+      z: 0.3 + rand() * 0.7,
+      vx: (rand() - 0.5) * 0.00014,
+      vy: (rand() - 0.5) * 0.0001,
+      size: 1.4 + rand() * 1.6,
+      isAccent: rand() > 0.65,
     })
   }
   return list
 }
 
-const PARTICLES = makeParticles(34)
+const CONSTELLATION_NODES = makeConstellationNodes(28)
 
 /**
  * Single fixed full-viewport ambient canvas:
- * - Hero viewport: crisp cursor-reactive 3D wave lattice.
- * - Rest of page: smoothly cross-fades out the wireframe grid into calm, grid-free
- *   drifting gradient orbs + subtle parallax depth particles so reading stays effortless.
+ * - Hero viewport: cursor-reactive 3D wave lattice.
+ * - Rest of page: zero horizontal lines, zero grid, zero bright color blobs.
+ *   Instead, calm off-screen concentric hairline arcs sweep softly along the side
+ *   margins while sparse parallax nodes form delicate hairlines only near the cursor.
  */
 export function AmbientSceneCanvas({ enabled, isDark }: AmbientSceneCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null)
@@ -75,7 +79,7 @@ export function AmbientSceneCanvas({ enabled, isDark }: AmbientSceneCanvasProps)
     const readColors = () => {
       const style = getComputedStyle(document.documentElement)
       return {
-        primary: style.getPropertyValue('--primary').trim() || (isDark ? '#818cf8' : '#2d3fe0'),
+        primary: style.getPropertyValue('--primary').trim() || (isDark ? '#60a5fa' : '#2d3fe0'),
         emerald:
           style.getPropertyValue('--signal-emerald').trim() || (isDark ? '#34d399' : '#0b6b53'),
         ink: style.getPropertyValue('--foreground').trim() || (isDark ? '#f3f4f6' : '#111318'),
@@ -112,74 +116,130 @@ export function AmbientSceneCanvas({ enabled, isDark }: AmbientSceneCanvasProps)
       const targetProgress = Math.min(1, Math.max(0, window.scrollY / maxScroll))
       smoothScroll += (targetProgress - smoothScroll) * (reducedMotion ? 1 : 0.14)
 
-      // Hero lattice dissolves cleanly to 0 past ~70% of first viewport height
+      // Hero lattice dissolves cleanly into flowing hairline ribbons past ~68% viewport height
       const heroFactor = Math.max(0, 1 - Math.min(1, window.scrollY / Math.max(380, height * 0.68)))
       const restFactor = 1 - heroFactor
       const isNarrow = width < 768
-      const contrastScale = isNarrow ? 0.55 : 1
+      const contrastScale = isNarrow ? 0.65 : 1
 
       const nx = pointer.active && width > 0 ? pointer.x / width - 0.5 : 0
       const ny = pointer.active && height > 0 ? pointer.y / height - 0.5 : 0
 
-      // 1) Calm, grid-free 3D drifting orbs & parallax dust (cross-fades IN as you scroll past Hero)
-      if (restFactor > 0.02) {
-        const orbStrength = restFactor * (isDark ? 0.14 : 0.095)
-        drawOrb(
-          width * (0.14 + Math.sin(t * 0.18 + smoothScroll * 2.2) * 0.06) + nx * 28,
-          height * (0.28 + Math.cos(t * 0.15 + smoothScroll * 1.8) * 0.08) + ny * 22,
-          Math.max(300, width * 0.34),
-          primary,
-          orbStrength
-        )
-        drawOrb(
-          width * (0.86 + Math.cos(t * 0.14 + smoothScroll * 2.5) * 0.06) - nx * 24,
-          height * (0.64 + Math.sin(t * 0.17 - smoothScroll * 2.0) * 0.09) - ny * 20,
-          Math.max(320, width * 0.36),
-          emerald,
-          orbStrength * 0.85
-        )
-        drawOrb(
-          width * (0.52 + Math.sin(t * 0.12 - smoothScroll * 3.1) * 0.12),
-          height * (0.88 - Math.cos(smoothScroll * Math.PI) * 0.16),
-          Math.max(260, width * 0.28),
-          primary,
-          orbStrength * 0.65
-        )
-
-        // Subtle floating depth particles (no connecting lines => zero reading distraction)
-        const pCount = isNarrow ? 16 : PARTICLES.length
-        for (let i = 0; i < pCount; i += 1) {
-          const pt = PARTICLES[i]
-          if (!reducedMotion) {
-            pt.x = (pt.x + pt.vx + 1) % 1
-            pt.y = (pt.y + pt.vy + 1) % 1
+      // 1) Calm off-screen concentric hairline arcs (curved diagonal geometry — never horizontal!)
+      const arcFade = restFactor * contrastScale
+      if (arcFade > 0.03) {
+        const ringGap = isNarrow ? 54 : 68
+        const baseShift = smoothScroll * 95
+        const drawArcCluster = (
+          cx: number,
+          cy: number,
+          startAngle: number,
+          endAngle: number,
+          rings: number,
+          accentIdx: number
+        ) => {
+          for (let k = 0; k < rings; k += 1) {
+            const radius = (isNarrow ? 190 : 300) + k * ringGap + (Math.sin(t * 0.18 + k * 0.6) * 4)
+            const isAccent = k === accentIdx
+            ctx.beginPath()
+            ctx.strokeStyle = isAccent ? primary : ink
+            ctx.lineWidth = isAccent ? 1.05 : 0.75
+            ctx.globalAlpha =
+              (isDark
+                ? isAccent
+                  ? 0.2
+                  : 0.095 - k * 0.008
+                : isAccent
+                  ? 0.16
+                  : 0.075 - k * 0.007) * arcFade
+            ctx.arc(cx + nx * (10 + k * 2), cy + ny * (8 + k * 2), radius, startAngle, endAngle)
+            ctx.stroke()
           }
-          // Subtle parallax scroll offset proportional to depth z
-          const px = pt.x * width + nx * pt.z * 22
-          const py = (((pt.y - smoothScroll * pt.z * 0.45) % 1) + 1) % 1 * height + ny * pt.z * 18
+        }
 
-          let dx = 0
-          let dy = 0
-          let boost = 0
+        // Upper-right curved drafting arcs (sweep downward-left without crossing card headers horizontally)
+        drawArcCluster(
+          width + (isNarrow ? 130 : 210),
+          height * 0.24 - baseShift * 0.45,
+          Math.PI * 0.56,
+          Math.PI * 1.18,
+          isNarrow ? 4 : 6,
+          2
+        )
+        // Lower-left curved drafting arcs (mirror balance — quiet, architectural)
+        drawArcCluster(
+          -(isNarrow ? 130 : 210),
+          height * 0.8 + baseShift * 0.35,
+          -Math.PI * 0.46,
+          Math.PI * 0.18,
+          isNarrow ? 4 : 6,
+          1
+        )
+
+        // Sparse floating parallax nodes (form delicate connecting hairlines ONLY near the cursor)
+        const nCount = isNarrow ? 14 : CONSTELLATION_NODES.length
+        const activePts: Array<{ x: number; y: number; distSq: number; color: string; r: number }> = []
+        const linkRadius = 175
+        const linkRadiusSq = linkRadius * linkRadius
+
+        for (let i = 0; i < nCount; i += 1) {
+          const node = CONSTELLATION_NODES[i]
+          if (!reducedMotion) {
+            node.x = (node.x + node.vx + 1) % 1
+            node.y = (node.y + node.vy + 1) % 1
+          }
+          const px = node.x * width + nx * node.z * 20
+          const py = ((((node.y - smoothScroll * node.z * 0.32) % 1) + 1) % 1) * height + ny * node.z * 16
+          const color = node.isAccent ? emerald : primary
+
+          let dSq = Infinity
+          let near = 0
           if (pointer.active) {
-            const diffX = px - pointer.x
-            const diffY = py - pointer.y
-            const distSq = diffX * diffX + diffY * diffY
-            const radius = 150
-            if (distSq < radius * radius && distSq > 1) {
-              const force = Math.exp(-distSq / (radius * radius * 0.42))
-              const dist = Math.sqrt(distSq)
-              dx = (diffX / dist) * force * 16
-              dy = (diffY / dist) * force * 16
-              boost = force * 0.22
+            const dx = px - pointer.x
+            const dy = py - pointer.y
+            dSq = dx * dx + dy * dy
+            if (dSq < linkRadiusSq) {
+              near = Math.exp(-dSq / (linkRadiusSq * 0.42))
+              activePts.push({ x: px, y: py, distSq: dSq, color, r: node.size })
             }
           }
 
-          ctx.globalAlpha = restFactor * (0.14 + pt.z * 0.18 + boost) * contrastScale
-          ctx.fillStyle = pt.isSecondary ? emerald : primary
+          ctx.globalAlpha = (isDark ? 0.2 : 0.16) * arcFade * (0.55 + node.z * 0.45) + near * 0.45
+          ctx.fillStyle = color
           ctx.beginPath()
-          ctx.arc(px + dx, py + dy, pt.size * (0.65 + pt.z * 0.5), 0, Math.PI * 2)
+          ctx.arc(px, py, node.size + near * 1.4, 0, Math.PI * 2)
           ctx.fill()
+        }
+
+        // Whisper-soft interactive hairlines connecting nearby nodes solely around the pointer
+        if (pointer.active && activePts.length > 0) {
+          ctx.lineWidth = 0.8
+          for (let i = 0; i < activePts.length; i += 1) {
+            const a = activePts[i]
+            const cursorRatio = 1 - Math.sqrt(a.distSq) / linkRadius
+            ctx.beginPath()
+            ctx.strokeStyle = primary
+            ctx.globalAlpha = (isDark ? 0.22 : 0.18) * cursorRatio * arcFade
+            ctx.moveTo(pointer.x, pointer.y)
+            ctx.lineTo(a.x, a.y)
+            ctx.stroke()
+
+            for (let j = i + 1; j < activePts.length; j += 1) {
+              const b = activePts[j]
+              const dx = a.x - b.x
+              const dy = a.y - b.y
+              const pairSq = dx * dx + dy * dy
+              if (pairSq < 150 * 150) {
+                const pairRatio = 1 - Math.sqrt(pairSq) / 150
+                ctx.beginPath()
+                ctx.strokeStyle = ink
+                ctx.globalAlpha = (isDark ? 0.14 : 0.11) * pairRatio * arcFade
+                ctx.moveTo(a.x, a.y)
+                ctx.lineTo(b.x, b.y)
+                ctx.stroke()
+              }
+            }
+          }
         }
       }
 
@@ -296,10 +356,9 @@ export function AmbientSceneCanvas({ enabled, isDark }: AmbientSceneCanvasProps)
         }
       }
 
-      // Soft cursor-centered ambient tint (strictly 1:1 viewport pixel coords)
-      if (pointer.active) {
-        const haloAlpha = (isDark ? 0.11 : 0.075) * (0.45 + heroFactor * 0.55)
-        drawOrb(pointer.x, pointer.y, 175, primary, haloAlpha)
+      // Ultra-soft cursor backlight only in Hero lattice (zero distracting glow over body copy)
+      if (pointer.active && heroFactor > 0.05) {
+        drawOrb(pointer.x, pointer.y, 190, primary, (isDark ? 0.1 : 0.065) * heroFactor)
       }
 
       ctx.globalAlpha = 1

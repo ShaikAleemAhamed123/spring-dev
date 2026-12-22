@@ -8,8 +8,8 @@ React 19 + TypeScript + Vite 8 + Tailwind CSS v4 + shadcn/ui (`radix-nova`) + `m
 ## Key Features
 
 - **100% JSON-Driven Content (`content/*.json`):** Validated at build time with **Zod v4** (`0 kB` shipped to the browser); includes section toggles, feature flags, category taxonomy, declarative SVG architecture diagrams, and theme presets.
-- **Dynamic Multi-Theme Design System:** Switchable `alabaster` (**Studio**, default light), `graphite` (**Obsidian**, dark), and `sandstone` (**Forest**, light) presets wired directly into shadcn/ui semantic CSS tokens.
-- **Seamless Ambient Canvas & Master-Detail Work Showcase:** Single fixed `AmbientSceneCanvas` renders a cursor-reactive 3D wave lattice in the hero that cross-fades into calm drifting orbs and dust behind lower sections; the **Work** section pairs a flat frosted master-detail switcher with an inline `Overview` / `Architecture` toggle and keyboard-navigable dossier dialog.
+- **Dynamic Multi-Theme Design System:** Switchable `alabaster` (**Studio**, default light), `graphite` (**Carbon**, dark), and `sandstone` (**Forest**, light) presets wired directly into shadcn/ui semantic CSS tokens.
+- **Seamless Ambient Canvas & Master-Detail Work Showcase:** Single fixed `AmbientSceneCanvas` renders a cursor-reactive 3D wave lattice in the hero that transitions into calm off-screen concentric drafting arcs and a cursor-only micro-constellation below; **Toolkit** displays all `42` tools across `4` domains simultaneously; **Work** pairs a frosted master-detail switcher with an inline `Overview` / `Architecture` toggle and case-study dialog.
 - **`⌘K` / `Ctrl+K` Command Palette:** Jump to sections, open project dossiers, filter by skill, switch themes, copy email, or open Resume.
 - **Pluggable Contact Transport (`Option A`):** Strategy adapter supporting `mailto` (default — always-visible quick-note form opens a pre-filled email draft directly), `webhook` (e.g., Formspree/Web3Forms), and `api` (future backend returning RFC 9457 `ProblemDetail`).
 - **Optional Live GitHub Enrichment:** Fetches public stars, primary language, and last-updated date with a 1-hour `localStorage` TTL cache and silent fallback when offline or rate-limited.
@@ -47,7 +47,7 @@ All copy, links, metrics, projects, experience, and theme palettes live under `c
 | `content/toolkit.json` | Capability matrix groups (`icon` mapped via `src/lib/iconRegistry.ts`) |
 | `content/education.json` | Degree, CPI, campus leadership, competitive coding |
 | `content/contact.json` | Email/phone (`showPhone` toggle), Resume URL (`/Aleem_Ahamed_Shaik_Resume.pdf`; ATS-friendly `.docx` source also hosted at `/Aleem_Ahamed_Shaik_Resume.docx`), form copy, `{year}` footer template |
-| `content/themes.json` | Named theme presets (`alabaster` / Studio, `graphite` / Obsidian, `sandstone` / Forest) mapped to CSS custom properties |
+| `content/themes.json` | Named theme presets (`alabaster` / Studio, `graphite` / Carbon, `sandstone` / Forest) mapped to CSS custom properties |
 
 Any invalid URL, duplicate slug, broken diagram edge reference, or missing theme token fails `npm run build` and `npm test` via `scripts/contentSchemas.ts`.
 

@@ -29,11 +29,12 @@
     "themeColor": "#F8FAFC"
   },
   "nav": [
+    { "label": "Home", "href": "#hero", "sectionId": "hero" },
     { "label": "Summary", "href": "#summary", "sectionId": "summary" },
     { "label": "Experience", "href": "#experience", "sectionId": "experience" },
-    { "label": "Work", "href": "#projects", "sectionId": "projects" },
     { "label": "Achievements", "href": "#achievements", "sectionId": "achievements" },
     { "label": "Toolkit", "href": "#toolkit", "sectionId": "toolkit" },
+    { "label": "Work", "href": "#projects", "sectionId": "projects" },
     { "label": "Education", "href": "#education", "sectionId": "education" },
     { "label": "Contact", "href": "#contact", "sectionId": "contact" }
   ],
@@ -61,9 +62,9 @@
     { "id": "hero", "enabled": true },
     { "id": "summary", "enabled": true },
     { "id": "experience", "enabled": true },
-    { "id": "projects", "enabled": true },
     { "id": "achievements", "enabled": true },
     { "id": "toolkit", "enabled": true },
+    { "id": "projects", "enabled": true },
     { "id": "education", "enabled": true },
     { "id": "contact", "enabled": true }
   ],

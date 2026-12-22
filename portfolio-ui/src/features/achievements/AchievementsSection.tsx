@@ -1,5 +1,6 @@
 import { m } from 'motion/react'
 import { ExternalLink } from 'lucide-react'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { externalLinkProps } from '@/lib/format'
 import { cn } from 'cn'
 import type { AchievementsContent } from '@/types/portfolio'
@@ -29,58 +30,60 @@ export function AchievementsSection({ achievements }: AchievementsSectionProps) 
           </h2>
         </div>
 
-        <ol className="studio-frame grid overflow-hidden rounded-md sm:grid-cols-2 lg:grid-cols-4 sm:divide-x sm:divide-border">
-          {achievements.items.map((item, idx) => (
-            <m.li
-              key={item.title}
-              initial={{ y: 8 }}
-              whileInView={{ y: 0 }}
-              viewport={{ once: true, amount: 'some' }}
-              transition={{ type: 'spring', stiffness: 320, damping: 28, delay: idx * 0.04 }}
-              className="tech-chip-pop group flex flex-col justify-between gap-5 border-b border-border/70 p-6 transition-colors hover:bg-card/70 lg:border-b-0"
-            >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={cn(
-                      'font-display text-2xl font-extrabold tracking-tight',
-                      item.tone === 'cyan' && 'text-primary',
-                      item.tone === 'emerald' && 'text-signal-emerald',
-                      item.tone === 'amber' && 'text-signal-amber'
-                    )}
-                  >
-                    {item.badge}
-                  </span>
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {item.period}
-                  </span>
-                </div>
-                <div className="space-y-1">
-                  <h3 className="font-display text-base font-bold text-foreground">
-                    {item.title}
-                  </h3>
-                  <p className="text-[15px] leading-relaxed text-muted-foreground">{item.detail}</p>
-                </div>
-              </div>
-
-              {item.links.length > 0 && (
-                <div className="flex flex-wrap gap-3">
-                  {item.links.map((link) => (
-                    <a
-                      key={link.href}
-                      href={link.href}
-                      {...externalLinkProps(link.external)}
-                      className="inline-flex items-center gap-1 font-mono text-xs font-medium text-primary hover:underline"
+        <GlassSpotlight className="studio-frame rounded-lg">
+          <ol className="relative z-10 grid sm:grid-cols-2 lg:grid-cols-4 sm:divide-x sm:divide-border/50">
+            {achievements.items.map((item, idx) => (
+              <m.li
+                key={item.title}
+                initial={{ y: 14, scale: 0.985 }}
+                whileInView={{ y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ type: 'spring', stiffness: 300, damping: 26, delay: idx * 0.055 }}
+                className="tech-chip-pop group flex flex-col justify-between gap-5 border-b border-border/45 p-6 transition-colors hover:bg-card/25 lg:border-b-0"
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={cn(
+                        'inline-block font-display text-2xl font-extrabold tracking-tight transition-transform duration-300 group-hover:scale-105',
+                        item.tone === 'cyan' && 'text-primary',
+                        item.tone === 'emerald' && 'text-signal-emerald',
+                        item.tone === 'amber' && 'text-signal-amber'
+                      )}
                     >
-                      {link.label}
-                      <ExternalLink className="size-3" />
-                    </a>
-                  ))}
+                      {item.badge}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">
+                      {item.period}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <h3 className="font-display text-base font-bold text-foreground">
+                      {item.title}
+                    </h3>
+                    <p className="text-[15px] leading-relaxed text-muted-foreground">{item.detail}</p>
+                  </div>
                 </div>
-              )}
-            </m.li>
-          ))}
-        </ol>
+
+                {item.links.length > 0 && (
+                  <div className="flex flex-wrap gap-3">
+                    {item.links.map((link) => (
+                      <a
+                        key={link.href}
+                        href={link.href}
+                        {...externalLinkProps(link.external)}
+                        className="inline-flex items-center gap-1 font-mono text-xs font-medium text-primary hover:underline"
+                      >
+                        {link.label}
+                        <ExternalLink className="size-3" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </m.li>
+            ))}
+          </ol>
+        </GlassSpotlight>
       </div>
       <div className="section-seam" aria-hidden="true" />
     </section>

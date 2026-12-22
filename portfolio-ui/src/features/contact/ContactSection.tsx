@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { m } from 'motion/react'
+import { AnimatePresence, m } from 'motion/react'
 import { ArrowUp, Check, CheckCircle2, Copy, ExternalLink, Mail, Phone } from 'lucide-react'
 import { ProblemDetailAlert } from '@/components/common/ProblemDetailAlert'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { MagneticButton } from '@/components/fx/MagneticButton'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -115,7 +116,7 @@ export function ContactSection({
             </div>
 
             {/* Dedicated Resume CTA row — cleanly separated from social links */}
-            <div className="pt-1 print-hide">
+            <div className="flex flex-wrap items-center gap-4 pt-1 print-hide">
               <MagneticButton>
                 <a
                   href={contact.resume.href}
@@ -126,13 +127,20 @@ export function ContactSection({
                   <ExternalLink className="size-4" />
                 </a>
               </MagneticButton>
+              <a
+                href="/Aleem_Ahamed_Shaik_Resume.docx"
+                download
+                className="tactile-press inline-flex items-center gap-1 text-sm font-medium text-workbench-muted underline decoration-workbench-border underline-offset-4 hover:text-primary hover:decoration-primary"
+              >
+                Download .docx
+              </a>
             </div>
           </div>
 
-          {/* Right: always-visible frosted message form */}
+          {/* Right: always-visible liquid-glass message form */}
           {site.features.contactForm && (
-            <div className="glass-surface print-hide rounded-md p-6 lg:col-span-6">
-              <div className="mb-4 space-y-0.5">
+            <GlassSpotlight className="glass-surface print-hide rounded-lg p-6 focus-within:ring-2 focus-within:ring-primary/35 lg:col-span-6">
+              <div className="relative z-10 mb-4 space-y-0.5">
                 <h3 className="font-display text-lg font-bold text-workbench-fg">
                   {contact.form.title}
                 </h3>
@@ -140,7 +148,7 @@ export function ContactSection({
               </div>
 
               <form
-                className="space-y-4"
+                className="relative z-10 space-y-4"
                 onSubmit={(event) => {
                   setShowFallbackNotice(true)
                   void form.handleSubmit(event)
@@ -219,23 +227,31 @@ export function ContactSection({
 
                 <ProblemDetailAlert error={form.error} serviceName="Contact service" />
 
-                {showFallbackNotice && form.submittedMode && (
-                  <Alert variant="success">
-                    <CheckCircle2 />
-                    <AlertTitle>{contact.form.successTitle}</AlertTitle>
-                    <AlertDescription>
-                      {form.submittedMode === 'mailto'
-                        ? contact.form.mailtoSuccessBody
-                        : contact.form.successBody}
-                    </AlertDescription>
-                  </Alert>
-                )}
+                <AnimatePresence>
+                  {showFallbackNotice && form.submittedMode && (
+                    <m.div
+                      initial={{ opacity: 0, y: 8 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -4 }}
+                    >
+                      <Alert variant="success">
+                        <CheckCircle2 />
+                        <AlertTitle>{contact.form.successTitle}</AlertTitle>
+                        <AlertDescription>
+                          {form.submittedMode === 'mailto'
+                            ? contact.form.mailtoSuccessBody
+                            : contact.form.successBody}
+                        </AlertDescription>
+                      </Alert>
+                    </m.div>
+                  )}
+                </AnimatePresence>
 
                 <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                   <Button
                     type="submit"
                     disabled={form.submitting}
-                    className="tactile-press h-10 rounded-md px-5 text-sm font-semibold"
+                    className="tactile-press shimmer-btn h-10 rounded-md px-5 text-sm font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.3)]"
                   >
                     {form.submitting
                       ? contact.form.sendingLabel
@@ -245,7 +261,7 @@ export function ContactSection({
                   </Button>
                 </div>
               </form>
-            </div>
+            </GlassSpotlight>
           )}
         </div>
 

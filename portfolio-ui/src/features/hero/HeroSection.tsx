@@ -1,4 +1,5 @@
-import { m } from 'motion/react'
+import { useRef } from 'react'
+import { m, useScroll, useTransform } from 'motion/react'
 import { MagneticButton } from '@/components/fx/MagneticButton'
 import { Button } from '@/components/ui/button'
 import { externalLinkProps } from '@/lib/format'
@@ -11,22 +12,37 @@ interface HeroSectionProps {
 }
 
 export function HeroSection({ hero, site }: HeroSectionProps) {
+  const sectionRef = useRef<HTMLElement | null>(null)
+  const { scrollYProgress } = useScroll({
+    target: sectionRef,
+    offset: ['start start', 'end start'],
+  })
+  const parallaxY = useTransform(scrollYProgress, [0, 1], [0, -54])
+  const parallaxOpacity = useTransform(scrollYProgress, [0, 0.85], [1, 0.72])
+
   return (
     <section
+      ref={sectionRef}
       id="hero"
       aria-labelledby="hero-title"
       className="relative flex min-h-[78svh] items-center bg-transparent"
     >
-      <div className="page-wrap relative z-10 py-14 sm:py-18 lg:py-20">
+      <m.div
+        style={{ y: parallaxY, opacity: parallaxOpacity }}
+        className="page-wrap relative z-10 py-14 sm:py-18 lg:py-20"
+      >
         <div className="max-w-4xl space-y-6">
           <m.p
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-            className="glass-pill inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg border border-border/80 px-3.5 py-1.5 font-mono text-[13px] font-medium text-foreground/85 sm:rounded-full sm:px-4"
+            initial={{ y: 8 }}
+            animate={{ y: 0 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            className="glass-pill inline-flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-lg px-3.5 py-1.5 font-mono text-[13px] font-medium text-foreground/90 sm:rounded-full sm:px-4"
           >
             <span className="inline-flex items-center gap-2 whitespace-nowrap">
-              <span className="size-2 shrink-0 rounded-full bg-signal-emerald" aria-hidden="true" />
+              <span className="relative flex size-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal-emerald opacity-65" />
+                <span className="relative inline-flex size-2 rounded-full bg-signal-emerald" />
+              </span>
               <span>{hero.eyebrow}</span>
             </span>
             <span className="hidden text-muted-foreground sm:inline" aria-hidden="true">·</span>
@@ -52,7 +68,24 @@ export function HeroSection({ hero, site }: HeroSectionProps) {
             style={{ fontSize: 'clamp(1.35rem, 1.05rem + 1vw, 2rem)' }}
           >
             {hero.headlineLead}{' '}
-            <span className="text-primary">{hero.headlineAccent}</span>{' '}
+            <span className="relative inline-block whitespace-nowrap text-primary">
+              <span>{hero.headlineAccent}</span>
+              <svg
+                viewBox="0 0 180 14"
+                fill="none"
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                className="marker-underline pointer-events-none absolute -bottom-1.5 left-0 h-2.5 w-full overflow-visible"
+              >
+                <path
+                  d="M3 10.5 C 44 4, 118 2.5, 177 8.5"
+                  stroke="currentColor"
+                  strokeWidth="3.2"
+                  strokeLinecap="round"
+                  pathLength="100"
+                />
+              </svg>
+            </span>{' '}
             {hero.headlineTail}
           </m.p>
 
@@ -79,7 +112,13 @@ export function HeroSection({ hero, site }: HeroSectionProps) {
                   key={action.label}
                   variant={isPrimary ? 'default' : action.variant === 'outline' ? 'outline' : 'ghost'}
                   size="lg"
-                  className="tactile-press h-12 gap-2 rounded-md px-6 text-[15px] font-semibold"
+                  className={
+                    action.variant === 'outline'
+                      ? 'tactile-press glass-pill h-12 gap-2 rounded-md px-6 text-[15px] font-semibold hover:border-primary/50 hover:text-primary'
+                      : isPrimary
+                        ? 'tactile-press shimmer-btn h-12 gap-2 rounded-md px-6 text-[15px] font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_12px_28px_-12px_color-mix(in_srgb,var(--primary)_68%,transparent)]'
+                        : 'tactile-press h-12 gap-2 rounded-md px-6 text-[15px] font-semibold'
+                  }
                   asChild
                 >
                   <a href={action.href} {...externalLinkProps(action.external)}>
@@ -118,7 +157,7 @@ export function HeroSection({ hero, site }: HeroSectionProps) {
             })}
           </m.div>
         </div>
-      </div>
+      </m.div>
     </section>
   )
 }

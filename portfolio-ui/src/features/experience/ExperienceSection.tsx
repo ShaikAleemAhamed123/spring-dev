@@ -3,6 +3,7 @@ import { AnimatePresence, m } from 'motion/react'
 import { Briefcase, ChevronDown, MapPin } from 'lucide-react'
 import { CountUp } from '@/components/common/CountUp'
 import { TechIcon } from '@/components/common/TechIcon'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { normalizeSkillKey } from '@/lib/format'
 import { cn } from 'cn'
 import type { ExperienceContent } from '@/types/portfolio'
@@ -29,14 +30,15 @@ export function ExperienceSection({
     const scanLines = item.quickPoints ?? item.highlights.slice(0, 3)
 
     return (
-      <article
+      <GlassSpotlight
         id={`role-${idx}`}
         className={cn(
-          'studio-frame rounded-md p-6 sm:p-7',
+          'studio-frame rounded-lg p-6 sm:p-7',
           matchesSkill && 'ring-2 ring-primary/50'
         )}
       >
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border pb-4">
+        <div className="relative z-10">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-4">
           <div>
             <h3 className="font-display text-xl font-bold tracking-tight text-foreground sm:text-2xl">
               {item.role}
@@ -49,22 +51,34 @@ export function ExperienceSection({
               </span>
             </p>
           </div>
-          <span className="rounded border border-primary/25 bg-accent px-3 py-1 font-mono text-xs font-semibold text-accent-foreground">
+          <span className="glass-pill inline-flex items-center gap-2 rounded-full border-primary/25 px-3 py-1 font-mono text-xs font-semibold text-accent-foreground">
+            {item.period.includes('Present') && (
+              <span className="relative flex size-2 shrink-0" aria-hidden="true">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-signal-emerald opacity-65" />
+                <span className="relative inline-flex size-2 rounded-full bg-signal-emerald" />
+              </span>
+            )}
             {item.period}
           </span>
         </div>
 
         {item.stats.length > 0 && (
-          <dl className="mt-5 grid grid-cols-2 divide-y divide-border border border-border bg-subtle/35 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            {item.stats.map((stat) => (
-              <div key={stat.label} className="px-4 py-3">
+          <dl className="liquid-inset mt-5 grid grid-cols-2 divide-y divide-border/55 rounded-md border sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            {item.stats.map((stat, statIdx) => (
+              <m.div
+                key={stat.label}
+                initial={{ y: 8, scale: 0.96 }}
+                animate={{ y: 0, scale: 1 }}
+                transition={{ type: 'spring', stiffness: 360, damping: 24, delay: statIdx * 0.045 }}
+                className="px-4 py-3"
+              >
                 <dd className="font-display text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
                   <CountUp value={stat.value} prefix={stat.prefix} suffix={stat.suffix} />
                 </dd>
                 <dt className="mt-0.5 text-[13px] font-medium text-muted-foreground">
                   {stat.label}
                 </dt>
-              </div>
+              </m.div>
             ))}
           </dl>
         )}
@@ -78,7 +92,7 @@ export function ExperienceSection({
           ))}
         </ul>
 
-        <details className="disclosure-smooth group mt-5 rounded border border-border bg-subtle/35">
+        <details className="disclosure-smooth liquid-inset group mt-5 rounded border">
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground">
             <span>Full impact details ({item.highlights.length})</span>
             <ChevronDown className="size-4 transition-transform duration-200 group-open:rotate-180" />
@@ -104,8 +118,8 @@ export function ExperienceSection({
                 className={cn(
                   'tech-chip-pop inline-flex items-center gap-1.5 rounded border px-2.5 py-1 text-[13px] font-medium',
                   active
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background text-foreground hover:border-primary'
+                    ? 'border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]'
+                    : 'liquid-chip border text-foreground hover:border-primary'
                 )}
               >
                 <TechIcon name={chip} tinted={!active} className="size-3.5" />
@@ -119,7 +133,8 @@ export function ExperienceSection({
             </span>
           )}
         </div>
-      </article>
+        </div>
+      </GlassSpotlight>
     )
   }
 
@@ -148,7 +163,7 @@ export function ExperienceSection({
           <button
             type="button"
             onClick={() => setShowAll((prev) => !prev)}
-            className="tactile-press print-hide shrink-0 rounded-md border border-border bg-card px-3.5 py-2 text-sm font-medium text-foreground hover:border-primary"
+            className="tactile-press glass-pill print-hide shrink-0 rounded-md px-3.5 py-2 text-sm font-medium text-foreground hover:border-primary"
           >
             {showAll ? 'Focus role' : `Show all (${experience.items.length})`}
           </button>
@@ -180,8 +195,8 @@ export function ExperienceSection({
                   className={cn(
                     'tactile-press relative block w-full rounded border p-4 text-left',
                     active
-                      ? 'border-primary/45 bg-card'
-                      : 'border-transparent hover:border-border hover:bg-card/60',
+                      ? 'glass-pill border-primary/45'
+                      : 'border-transparent hover:border-border/70 hover:bg-card/45',
                     matchesSkill && 'ring-1 ring-primary'
                   )}
                 >
@@ -232,7 +247,7 @@ export function ExperienceSection({
                     exit={{ opacity: 0, x: -10 }}
                     transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                   >
-                    {renderRoleCard(activeItem, selectedIdx)}
+                    <article>{renderRoleCard(activeItem, selectedIdx)}</article>
                   </m.div>
                 </AnimatePresence>
               )

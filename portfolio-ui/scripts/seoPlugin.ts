@@ -92,8 +92,13 @@ export function buildSeoMetaHtml(
   ]
   if (canonicalUrl) {
     const safeUrl = escapeHtml(canonicalUrl)
+    const ogImageUrl = escapeHtml(`${canonicalUrl}/og-image.png`)
     lines.push(`    <link rel="canonical" href="${safeUrl}" />`)
     lines.push(`    <meta property="og:url" content="${safeUrl}" />`)
+    lines.push(`    <meta property="og:image" content="${ogImageUrl}" />`)
+    lines.push(`    <meta property="og:image:width" content="1200" />`)
+    lines.push(`    <meta property="og:image:height" content="630" />`)
+    lines.push(`    <meta name="twitter:image" content="${ogImageUrl}" />`)
   }
   lines.push(
     `    <script type="application/ld+json">${JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}</script>`

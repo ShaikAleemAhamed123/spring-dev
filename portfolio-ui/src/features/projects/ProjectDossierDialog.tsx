@@ -57,7 +57,7 @@ export function ProjectDossierDialog({
         }
       }}
     >
-      <DialogContent className="max-h-[90vh] max-w-3xl gap-5 overflow-y-auto p-6 sm:p-8">
+      <DialogContent className="liquid-modal max-h-[90vh] max-w-3xl gap-5 overflow-y-auto p-6 sm:p-8">
         {project && (
           <>
             <DialogHeader className="pr-8">

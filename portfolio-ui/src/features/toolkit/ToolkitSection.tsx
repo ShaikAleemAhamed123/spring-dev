@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { AnimatePresence, m } from 'motion/react'
-import { ArrowUpRight } from 'lucide-react'
+import { ArrowUpRight, X } from 'lucide-react'
 import { TechIcon } from '@/components/common/TechIcon'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { normalizeSkillKey } from '@/lib/format'
 import { resolveIcon } from '@/lib/iconRegistry'
 import { cn } from 'cn'
@@ -15,6 +16,12 @@ interface ToolkitSectionProps {
   onSelectSkill: (skill: string) => void
 }
 
+const TONE_ACCENT: Record<string, string> = {
+  cyan: 'bg-signal-soft text-signal-primary',
+  emerald: 'bg-emerald-soft text-signal-emerald',
+  amber: 'bg-amber-soft text-signal-amber',
+}
+
 export function ToolkitSection({
   toolkit,
   projects,
@@ -22,9 +29,11 @@ export function ToolkitSection({
   highlightedSkill,
   onSelectSkill,
 }: ToolkitSectionProps) {
-  const [activeNo, setActiveNo] = useState(toolkit.groups[0]?.no ?? '')
-  const activeGroup = toolkit.groups.find((g) => g.no === activeNo) ?? toolkit.groups[0]
   const skillKey = highlightedSkill ? normalizeSkillKey(highlightedSkill) : null
+  const totalSkills = useMemo(
+    () => toolkit.groups.reduce((sum, group) => sum + group.items.length, 0),
+    [toolkit.groups]
+  )
 
   const usageCounts = useMemo(() => {
     const counts = new Map<string, number>()
@@ -52,140 +61,141 @@ export function ToolkitSection({
             <p className="font-mono text-xs font-semibold uppercase tracking-[0.06em] text-primary">
               {toolkit.eyebrow}
             </p>
-            <h2
-              id="toolkit-heading"
-              className="font-display font-bold leading-[1.08] tracking-[-0.025em] text-foreground"
-              style={{ fontSize: 'clamp(1.9rem, 1.45rem + 1.4vw, 2.75rem)' }}
-            >
-              {toolkit.title}
-            </h2>
+            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+              <h2
+                id="toolkit-heading"
+                className="font-display font-bold leading-[1.08] tracking-[-0.025em] text-foreground"
+                style={{ fontSize: 'clamp(1.9rem, 1.45rem + 1.4vw, 2.75rem)' }}
+              >
+                {toolkit.title}
+              </h2>
+              <span className="font-mono text-xs font-medium text-muted-foreground tabular-nums">
+                {totalSkills} tools · {toolkit.groups.length} domains
+              </span>
+            </div>
           </div>
           <p className="text-[15px] text-muted-foreground">{toolkit.subtitle}</p>
         </div>
 
-        {/* Distinct, unmistakable 4-domain selector buttons above the skill grid */}
-        <p className="mt-5 mb-2.5 font-mono text-xs font-medium uppercase tracking-[0.05em] text-muted-foreground">
-          Choose a domain ({toolkit.groups.length})
-        </p>
-        <div
-          className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4"
-          role="tablist"
-          aria-label="Skill domains"
-        >
-          {toolkit.groups.map((group) => {
-            const selected = group.no === activeGroup?.no
+        {/* All 4 domains visible at once — balanced 2×2 liquid-glass matrix */}
+        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {toolkit.groups.map((group, groupIdx) => {
             const Icon = resolveIcon(group.icon)
+            const badgeTone = TONE_ACCENT[group.tone] ?? TONE_ACCENT.cyan
             return (
-              <button
+              <m.article
                 key={group.no}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                onClick={() => setActiveNo(group.no)}
-                className={cn(
-                  'tactile-press relative flex items-center justify-between gap-3 rounded-md border-2 px-4 py-3.5 text-left',
-                  selected
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-card/85 text-foreground hover:border-primary/60 hover:bg-accent/55'
-                )}
+                aria-labelledby={`toolkit-group-${group.no}`}
+                initial={{ y: 16, scale: 0.985 }}
+                whileInView={{ y: 0, scale: 1 }}
+                viewport={{ once: true, amount: 'some' }}
+                transition={{ type: 'spring', stiffness: 280, damping: 26, delay: groupIdx * 0.06 }}
               >
-                <span className="flex min-w-0 items-center gap-2.5">
-                  <span
-                    className={cn(
-                      'inline-flex size-8 shrink-0 items-center justify-center rounded',
-                      selected
-                        ? 'bg-primary-foreground/20 text-primary-foreground'
-                        : 'bg-accent text-primary'
-                    )}
-                  >
-                    <Icon className="size-4" />
-                  </span>
-                  <span className="truncate font-display text-[15px] font-bold">{group.title}</span>
-                </span>
-                <span
-                  className={cn(
-                    'shrink-0 rounded px-2 py-0.5 font-mono text-xs font-semibold tabular-nums',
-                    selected
-                      ? 'bg-primary-foreground/20 text-primary-foreground'
-                      : 'bg-muted text-muted-foreground'
-                  )}
-                >
-                  {group.items.length}
-                </span>
-              </button>
+                <GlassSpotlight className="studio-frame flex h-full flex-col rounded-lg p-5 sm:p-6">
+                  <div className="relative z-10 mb-4 flex items-center justify-between gap-3 border-b border-border/55 pb-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span
+                        className={cn(
+                          'inline-flex size-8 shrink-0 items-center justify-center rounded-md shadow-[inset_0_1px_0_rgba(255,255,255,0.4)]',
+                          badgeTone
+                        )}
+                      >
+                        <Icon className="size-4" />
+                      </span>
+                      <div className="flex min-w-0 items-baseline gap-2">
+                        <span className="font-mono text-xs font-semibold text-muted-foreground tabular-nums">
+                          {group.no}
+                        </span>
+                        <h3
+                          id={`toolkit-group-${group.no}`}
+                          className="truncate font-display text-[17px] font-bold tracking-[-0.015em] text-foreground"
+                        >
+                          {group.title}
+                        </h3>
+                      </div>
+                    </div>
+                    <span className="liquid-chip shrink-0 rounded-full border px-2.5 py-0.5 font-mono text-xs font-semibold text-muted-foreground tabular-nums">
+                      {group.items.length}
+                    </span>
+                  </div>
+
+                  <div className="skill-cloud relative z-10">
+                    {group.items.map((item) => {
+                      const key = normalizeSkillKey(item)
+                      const active = skillKey === key
+                      const count = usageCounts.get(key) ?? 0
+                      return (
+                        <button
+                          key={item}
+                          type="button"
+                          onClick={() => onSelectSkill(item)}
+                          aria-pressed={active}
+                          className={cn(
+                            'tech-chip-pop shimmer-btn inline-flex items-center gap-2 rounded-md border px-3 py-2 text-left text-[13.5px] font-medium leading-none',
+                            active
+                              ? 'border-primary bg-primary text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.34),0_8px_20px_-8px_color-mix(in_srgb,var(--primary)_65%,transparent)]'
+                              : 'liquid-chip border text-foreground hover:border-primary'
+                          )}
+                        >
+                          <TechIcon name={item} tinted={!active} className="size-4 shrink-0" />
+                          <span>{item}</span>
+                          {count > 0 && (
+                            <span
+                              className={cn(
+                                'rounded px-1.5 py-0.5 font-mono text-[11px] leading-none tabular-nums',
+                                active
+                                  ? 'bg-primary-foreground/20 text-primary-foreground'
+                                  : 'bg-muted/70 text-muted-foreground'
+                              )}
+                            >
+                              <span aria-hidden="true">{count}</span>
+                              <span className="sr-only"> ({count} entries)</span>
+                            </span>
+                          )}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </GlassSpotlight>
+              </m.article>
             )
           })}
         </div>
 
-        <div className="studio-frame mt-4 overflow-hidden rounded-md">
-          {activeGroup && (
-            <AnimatePresence mode="wait" initial={false}>
-              <m.div
-                key={activeGroup.no}
-                initial={{ opacity: 0, x: 8 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -8 }}
-                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                className="p-5 sm:p-6"
-                role="tabpanel"
-              >
-                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-                  {activeGroup.items.map((item) => {
-                    const key = normalizeSkillKey(item)
-                    const active = skillKey === key
-                    const count = usageCounts.get(key) ?? 0
-                    return (
-                      <button
-                        key={item}
-                        type="button"
-                        onClick={() => onSelectSkill(item)}
-                        aria-pressed={active}
-                        className={cn(
-                          'tech-chip-pop flex items-center justify-between gap-2 rounded-md border px-3.5 py-2.5 text-left text-sm font-medium',
-                          active
-                            ? 'border-primary bg-primary text-primary-foreground'
-                            : 'border-border bg-background/80 text-foreground hover:border-primary hover:bg-card'
-                        )}
-                      >
-                        <span className="flex min-w-0 items-center gap-2">
-                          <TechIcon name={item} tinted={!active} className="size-4" />
-                          <span className="truncate">{item}</span>
-                        </span>
-                        {count > 0 && (
-                          <span
-                            className={cn(
-                              'shrink-0 font-mono text-xs tabular-nums',
-                              active ? 'text-primary-foreground/85' : 'text-muted-foreground'
-                            )}
-                          >
-                            <span aria-hidden="true">{count}</span>
-                            <span className="sr-only"> ({count} entries)</span>
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-
-                {highlightedSkill && (
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-sm">
-                    <span className="text-muted-foreground">
-                      Filtered:{' '}
-                      <strong className="font-semibold text-foreground">{highlightedSkill}</strong>
-                    </span>
-                    <a
-                      href="#projects"
-                      className="tactile-press inline-flex items-center gap-1 font-semibold text-primary hover:underline"
-                    >
-                      View projects
-                      <ArrowUpRight className="size-4" />
-                    </a>
-                  </div>
-                )}
-              </m.div>
-            </AnimatePresence>
+        <AnimatePresence initial={false}>
+          {highlightedSkill && (
+            <m.div
+              key="active-skill-bar"
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+              className="glass-surface mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-sm"
+            >
+              <span className="text-muted-foreground">
+                Filtering Work by{' '}
+                <strong className="font-semibold text-foreground">{highlightedSkill}</strong>
+              </span>
+              <div className="flex items-center gap-4">
+                <button
+                  type="button"
+                  onClick={() => onSelectSkill(highlightedSkill)}
+                  className="tactile-press inline-flex items-center gap-1 font-medium text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" />
+                  Clear
+                </button>
+                <a
+                  href="#projects"
+                  className="tactile-press inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                >
+                  View Work
+                  <ArrowUpRight className="size-4" />
+                </a>
+              </div>
+            </m.div>
           )}
-        </div>
+        </AnimatePresence>
       </div>
       <div className="section-seam" aria-hidden="true" />
     </section>

@@ -1,4 +1,5 @@
 import { m } from 'motion/react'
+import { GlassSpotlight } from '@/components/fx/GlassSpotlight'
 import { resolveIcon } from '@/lib/iconRegistry'
 import type { SummaryContent } from '@/types/portfolio'
 
@@ -26,31 +27,33 @@ export function SummarySection({ summary }: SummarySectionProps) {
           <p className="text-[15px] text-muted-foreground">{summary.copy}</p>
         </div>
 
-        <ol className="grid border-t border-border sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-border">
-          {summary.principles.map((principle, idx) => {
-            const Icon = resolveIcon(principle.icon)
-            return (
-              <m.li
-                key={principle.title}
-                initial={{ y: 8 }}
-                whileInView={{ y: 0 }}
-                viewport={{ once: true, amount: 'some' }}
-                transition={{ type: 'spring', stiffness: 320, damping: 28, delay: idx * 0.04 }}
-                className="flex items-start gap-3.5 border-b border-border py-6 sm:pr-6 lg:border-b-0 lg:px-6 lg:first:pl-0 lg:last:pr-0"
-              >
-                <span className="mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded border border-border bg-background text-primary">
-                  <Icon className="size-4" />
-                </span>
-                <div>
-                  <h3 className="font-display text-base font-bold text-foreground">
-                    {principle.title}
-                  </h3>
-                  <p className="mt-0.5 text-[15px] text-muted-foreground">{principle.body}</p>
-                </div>
-              </m.li>
-            )
-          })}
-        </ol>
+        <GlassSpotlight className="studio-frame rounded-lg">
+          <ol className="relative z-10 grid sm:grid-cols-2 lg:grid-cols-4 sm:divide-x sm:divide-border/50">
+            {summary.principles.map((principle, idx) => {
+              const Icon = resolveIcon(principle.icon)
+              return (
+                <m.li
+                  key={principle.title}
+                  initial={{ y: 14, scale: 0.985 }}
+                  whileInView={{ y: 0, scale: 1 }}
+                  viewport={{ once: true, amount: 'some' }}
+                  transition={{ type: 'spring', stiffness: 300, damping: 26, delay: idx * 0.055 }}
+                  className="group flex items-start gap-3.5 border-b border-border/45 p-5 transition-colors hover:bg-card/20 sm:p-6 lg:border-b-0"
+                >
+                  <span className="liquid-chip mt-0.5 inline-flex size-9 shrink-0 items-center justify-center rounded-md border text-primary transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6">
+                    <Icon className="size-4" />
+                  </span>
+                  <div>
+                    <h3 className="font-display text-base font-bold text-foreground">
+                      {principle.title}
+                    </h3>
+                    <p className="mt-0.5 text-[15px] text-muted-foreground">{principle.body}</p>
+                  </div>
+                </m.li>
+              )
+            })}
+          </ol>
+        </GlassSpotlight>
       </div>
       <div className="section-seam" aria-hidden="true" />
     </section>

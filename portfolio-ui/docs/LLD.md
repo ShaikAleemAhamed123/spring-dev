@@ -18,7 +18,7 @@ portfolio-ui/
 │   ├── api/                          # httpClient.ts, contactTransport.ts, githubClient.ts
 │   ├── components/ui/                # shadcn/ui primitives (Radix-backed)
 │   ├── components/common/            # ArchitectureDiagram, CommandPalette, CountUp, TechIcon, ThemeSwitcher, ErrorBoundary, ProblemDetailAlert
-│   ├── components/fx/                # AmbientSceneCanvas, MagneticButton, ScrollChrome
+│   ├── components/fx/                # AmbientSceneCanvas, GlassSpotlight, MagneticButton, ScrollChrome
 │   ├── features/                     # header, hero, summary, projects, experience, achievements, toolkit, education, contact
 │   ├── hooks/                        # useTheme, useReducedMotion, useScrollSpy, useGithubStats, useContactForm
 │   ├── lib/                          # content/load.ts, theme/theme.ts, iconRegistry.ts, runtimeConfig.ts, telemetry.ts, format.ts
@@ -90,7 +90,8 @@ Tailwind v4 `@theme inline` maps semantic utility classes (`bg-card`, `text-prim
 
 - **`ArchitectureDiagram`:** Converts percentage coordinates (`0..100`) to an SVG `600×220` (`600×180` compact) canvas with unique `useId()` dot-grid patterns, animated `stroke-dashoffset` flow lines (disabled under `prefers-reduced-motion`), and focusable/hoverable node tooltips.
 - **`CommandPalette`:** Lightweight accessible filter listbox inside shadcn `Dialog` (avoids extra `cmdk` bundle weight), supporting `ArrowUp`, `ArrowDown`, `Enter`, and `Esc` across Navigate, Projects, Filter by skill, Actions, and Themes.
-- **`AmbientSceneCanvas`:** Single fixed `pointer-events-none` `<canvas>` across the page using exact 1:1 viewport pointer coordinates. Renders a cursor-reactive 3D-projected wave lattice in the hero and cross-fades cleanly into calm drifting gradient orbs and subtle parallax particles behind lower sections (static under `prefers-reduced-motion`, hidden on print, paused when tab is hidden).
+- **`AmbientSceneCanvas`:** Single fixed `pointer-events-none` `<canvas>` across the page using exact 1:1 viewport pointer coordinates. Renders a cursor-reactive 3D-projected wave lattice in the hero and transitions into calm off-screen concentric drafting arcs and sparse floating nodes that connect only near the cursor (static under `prefers-reduced-motion`, hidden on print, paused when tab is hidden).
+- **`GlassSpotlight`:** Zero-re-render pointer spotlight updating `--gx`/`--gy` custom properties for subtle frosted-panel hover illumination.
 - **`TechIcon`:** Compact inline SVG brand icon registry used across Experience, Work, and Toolkit chips with zero external CDN or npm icon-pack overhead.
 - **`ScrollChrome`:** Progressive-enhancement companion to CSS `animation-timeline: scroll()` progress hairline and frosted shrinking sticky header (`is-scrolled` class fallback when scroll-driven animations are unsupported).
 - **`CountUp`:** Renders numeric metrics immediately in tabular numerals so printouts, anchor jumps, screenshots, and reduced-motion sessions never stall at `0`.

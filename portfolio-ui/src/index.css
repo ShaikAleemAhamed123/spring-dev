@@ -122,6 +122,21 @@
   --amber-soft: #fef3e2;
   --grid-line: rgba(17, 19, 24, 0.08);
   --shadow-card: none;
+  --glass-bg: color-mix(in srgb, var(--card) 58%, transparent);
+  --glass-bg-strong: color-mix(in srgb, var(--card) 66%, transparent);
+  --glass-bg-pill: color-mix(in srgb, var(--card) 60%, transparent);
+  --glass-border: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --glass-rim: rgba(255, 255, 255, 0.38);
+  --glass-rim-bottom: rgba(17, 19, 24, 0.04);
+  --glass-glow-tint: rgba(255, 255, 255, 0.24);
+  --glass-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 12px 30px -18px rgba(17, 19, 24, 0.14);
+  --glass-pill-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 6px 16px -10px rgba(17, 19, 24, 0.12);
   --ease-snappy: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-spring: linear(
@@ -187,6 +202,24 @@
   }
 }
 
+.dark {
+  --glass-bg: rgba(19, 23, 32, 0.56);
+  --glass-bg-strong: rgba(22, 27, 38, 0.64);
+  --glass-bg-pill: rgba(24, 30, 42, 0.58);
+  --glass-border: rgba(255, 255, 255, 0.09);
+  --glass-rim: rgba(255, 255, 255, 0.07);
+  --glass-rim-bottom: rgba(0, 0, 0, 0.25);
+  --glass-glow-tint: rgba(255, 255, 255, 0.045);
+  --glass-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px rgba(0, 0, 0, 0.24),
+    0 14px 36px -20px rgba(0, 0, 0, 0.55);
+  --glass-pill-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 1px 2px rgba(0, 0, 0, 0.25),
+    0 8px 20px -12px rgba(0, 0, 0, 0.45);
+}
+
 /* Full-width balanced architectural container */
 .page-wrap {
   width: 100%;
@@ -195,25 +228,115 @@
   padding-inline: clamp(1.25rem, 3vw, 3rem);
 }
 
+/* Realistic modern frosted glass panel — crisp single hairline border, no chalky white rims */
 .studio-frame {
-  background-color: color-mix(in srgb, var(--card) 82%, transparent);
-  backdrop-filter: blur(12px) saturate(130%);
-  -webkit-backdrop-filter: blur(12px) saturate(130%);
-  border: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  background-color: var(--glass-bg);
+  backdrop-filter: blur(20px) saturate(145%);
+  -webkit-backdrop-filter: blur(20px) saturate(145%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
-/* Unified ambient canvas — seamless transitions between every section */
+/* Cursor-reactive specular glint on glass panels */
+.glass-spotlight {
+  position: relative;
+  overflow: clip;
+}
+
+.glass-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: 0;
+  transition: opacity 280ms ease;
+  background: radial-gradient(
+    280px circle at var(--gx, 50%) var(--gy, 50%),
+    var(--glass-glow-tint),
+    transparent 65%
+  );
+}
+
+.glass-spotlight[data-glow="on"]::after {
+  opacity: 1;
+}
+
+/* Shimmer sweep for primary CTA & interactive highlights */
+.shimmer-btn {
+  position: relative;
+  overflow: clip;
+}
+
+.shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.34),
+    transparent
+  );
+  transition: transform 620ms var(--ease-snappy);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shimmer-btn:hover::after {
+    transform: translateX(120%) skewX(-18deg);
+  }
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .studio-frame,
+  .glass-surface,
+  .glass-pill,
+  .liquid-modal {
+    background-color: color-mix(in srgb, var(--card) 94%, transparent);
+  }
+}
+
+/* Unified architectural canvas — calm neutral base letting flowing hairlines & frosted glass shine */
 .canvas-ambient {
   background-color: var(--background);
-  background-image:
-    radial-gradient(68rem 44rem at 10% 10%, color-mix(in srgb, var(--primary) 5.5%, transparent), transparent 64%),
-    radial-gradient(60rem 40rem at 92% 32%, color-mix(in srgb, var(--signal-emerald) 4.5%, transparent), transparent 64%),
-    radial-gradient(64rem 42rem at 16% 68%, color-mix(in srgb, var(--primary) 4.5%, transparent), transparent 66%),
-    radial-gradient(58rem 38rem at 86% 94%, color-mix(in srgb, var(--signal-emerald) 4.5%, transparent), transparent 64%);
+  background-image: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--primary) 2.2%, transparent) 0%,
+    transparent 26%,
+    color-mix(in srgb, var(--foreground) 1.6%, transparent) 68%,
+    color-mix(in srgb, var(--primary) 2%, transparent) 100%
+  );
+}
+
+.dark .canvas-ambient {
+  background-image: linear-gradient(
+    180deg,
+    rgba(96, 165, 250, 0.03) 0%,
+    transparent 28%,
+    rgba(255, 255, 255, 0.015) 70%,
+    rgba(96, 165, 250, 0.025) 100%
+  );
+}
+
+.canvas-ambient::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.028;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+}
+
+.dark .canvas-ambient::before {
+  opacity: 0.036;
 }
 
 .section-seam {
   height: 1px;
+  transform-origin: center;
   background: linear-gradient(
     to right,
     transparent,
@@ -223,28 +346,144 @@
   );
 }
 
+@media (prefers-reduced-motion: no-preference) {
+  @supports ((animation-timeline: view()) and (animation-range: 0% 100%)) {
+    @keyframes seam-draw {
+      from {
+        transform: scaleX(0.28);
+        opacity: 0.35;
+      }
+      to {
+        transform: scaleX(1);
+        opacity: 1;
+      }
+    }
+    .section-seam {
+      animation: seam-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 65%;
+    }
+  }
+}
+
+/* Balanced wrapping skill cloud (all-visible Toolkit) */
+.skill-cloud {
+  display: flex;
+  flex-wrap: wrap;
+  flex-wrap: balance;
+  gap: 0.5rem;
+}
+
+/* Hand-drawn hero marker underline */
+.marker-underline path {
+  opacity: 0.48;
+  stroke-dasharray: 100;
+  stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes marker-draw {
+    from { stroke-dashoffset: 100; }
+    to { stroke-dashoffset: 0; }
+  }
+  .marker-underline path {
+    stroke-dashoffset: 100;
+    animation: marker-draw 0.85s var(--ease-snappy) 0.28s forwards;
+  }
+}
+
 .glass-surface {
-  background-color: color-mix(in srgb, var(--workbench-surface) 78%, transparent);
-  backdrop-filter: blur(14px) saturate(135%);
-  -webkit-backdrop-filter: blur(14px) saturate(135%);
-  border: 1px solid color-mix(in srgb, var(--workbench-border) 80%, transparent);
+  background-color: var(--glass-bg-strong);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
 }
 
 .glass-pill {
-  background-color: color-mix(in srgb, var(--card) 72%, transparent);
-  backdrop-filter: blur(10px) saturate(130%);
-  -webkit-backdrop-filter: blur(10px) saturate(130%);
+  background-color: var(--glass-bg-pill);
+  backdrop-filter: blur(16px) saturate(145%);
+  -webkit-backdrop-filter: blur(16px) saturate(145%);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-pill-shadow);
 }
 
-/* ---------- Modern Web Guidance: shrinking sticky header on scroll ---------- */
+/* Crisp translucent chip — no milky gradient or heavy white bevel */
+.liquid-chip {
+  background-color: color-mix(in srgb, var(--card) 66%, transparent);
+  border-color: var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--glass-rim) 70%, transparent),
+    0 1px 2px rgba(17, 19, 24, 0.04);
+}
+
+.dark .liquid-chip {
+  background-color: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.085);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 2px rgba(0, 0, 0, 0.25);
+}
+
+.liquid-inset {
+  background-color: color-mix(in srgb, var(--background) 42%, transparent);
+  border-color: var(--glass-border);
+  box-shadow: none;
+}
+
+/* Modern floating frosted nav capsule & subtle elevated active pill */
+.ios-nav-track {
+  background-color: color-mix(in srgb, var(--card) 48%, transparent);
+  backdrop-filter: blur(20px) saturate(150%);
+  -webkit-backdrop-filter: blur(20px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    0 1px 2px rgba(17, 19, 24, 0.04),
+    0 6px 18px -12px rgba(17, 19, 24, 0.14);
+}
+
+.ios-active-pill {
+  background-color: color-mix(in srgb, var(--card) 86%, transparent);
+  border: 1px solid color-mix(in srgb, var(--foreground) 9%, transparent);
+  box-shadow:
+    0 1px 3px rgba(17, 19, 24, 0.07),
+    0 1px 1px rgba(17, 19, 24, 0.03);
+}
+
+.dark .ios-active-pill {
+  background-color: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 2px 6px rgba(0, 0, 0, 0.35);
+}
+
+.liquid-modal {
+  background-color: color-mix(in srgb, var(--card) 82%, transparent);
+  backdrop-filter: blur(24px) saturate(150%);
+  -webkit-backdrop-filter: blur(24px) saturate(150%);
+  border: 1px solid var(--glass-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 24px 60px -20px rgba(17, 19, 24, 0.24);
+}
+
+.dark .liquid-modal {
+  background-color: rgba(19, 23, 32, 0.82);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim),
+    0 28px 70px -22px rgba(0, 0, 0, 0.72);
+}
+
+/* ---------- Modern Web Guidance: shrinking frosted sticky header ---------- */
 .site-header {
   position: sticky;
   top: 0;
   z-index: 40;
-  background-color: color-mix(in srgb, var(--background) 78%, transparent);
-  backdrop-filter: blur(16px) saturate(145%);
-  -webkit-backdrop-filter: blur(16px) saturate(145%);
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  background-color: color-mix(in srgb, var(--background) 62%, transparent);
+  backdrop-filter: blur(18px) saturate(145%);
+  -webkit-backdrop-filter: blur(18px) saturate(145%);
+  border-bottom: 1px solid var(--glass-border);
   transition: box-shadow 220ms ease, background-color 220ms ease;
 }
 
@@ -254,8 +493,8 @@
 }
 
 .site-header.is-scrolled {
-  background-color: color-mix(in srgb, var(--card) 92%, transparent);
-  box-shadow: 0 8px 24px -20px rgba(17, 19, 24, 0.35);
+  background-color: color-mix(in srgb, var(--background) 74%, transparent);
+  box-shadow: 0 8px 24px -20px rgba(17, 19, 24, 0.18);
 }
 
 .site-header.is-scrolled .site-header-inner {
@@ -413,8 +652,17 @@
   }
   .disclosure-smooth::details-content,
   .tech-chip-pop,
-  .tactile-press {
+  .tactile-press,
+  .shimmer-btn::after,
+  .glass-spotlight::after {
     transition: none !important;
+  }
+  .animate-ping,
+  .marker-underline path {
+    animation: none !important;
+  }
+  .marker-underline path {
+    stroke-dashoffset: 0;
   }
   .tech-chip-pop:hover {
     transform: none;
@@ -437,8 +685,23 @@
   }
 
   .print-hide,
-  .scroll-progress {
+  .scroll-progress,
+  .canvas-ambient::before {
     display: none !important;
+  }
+
+  .studio-frame,
+  .glass-surface,
+  .glass-pill,
+  .ios-nav-track,
+  .ios-active-pill,
+  .liquid-chip,
+  .liquid-inset {
+    background: #ffffff !important;
+    background-image: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    box-shadow: none !important;
   }
 
   section,

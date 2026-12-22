@@ -11,7 +11,7 @@ interface ThemeSwitcherProps {
 export function ThemeSwitcher({ presets, activeId, onSelect, label }: ThemeSwitcherProps) {
   return (
     <div
-      className="glass-pill inline-flex items-center rounded-full border border-border p-0.5 shadow-2xs"
+      className="glass-pill inline-flex items-center rounded-full p-0.5"
       role="group"
       aria-label={label}
     >
@@ -28,7 +28,7 @@ export function ThemeSwitcher({ presets, activeId, onSelect, label }: ThemeSwitc
             className={cn(
               'tactile-press inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-[11px] font-medium',
               active
-                ? 'bg-secondary text-foreground shadow-2xs'
+                ? 'bg-card/90 text-foreground shadow-[inset_0_1px_0_var(--glass-rim),0_2px_8px_-2px_rgba(17,19,24,0.18)]'
                 : 'text-muted-foreground hover:text-foreground'
             )}
           >
