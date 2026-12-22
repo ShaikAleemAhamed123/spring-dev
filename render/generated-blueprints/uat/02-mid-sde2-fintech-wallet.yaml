@@ -8,6 +8,7 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/02-mid-sde2-fintech-wallet:uat
     healthCheckPath: /api/health
+    autoDeployTrigger: "off"
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: "uat,auth"

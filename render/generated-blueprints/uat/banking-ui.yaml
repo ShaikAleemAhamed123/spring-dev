@@ -8,6 +8,7 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/banking-ui:uat
     healthCheckPath: /
+    autoDeployTrigger: "off"
     envVars:
       - key: VITE_BANKING_API_BASE_URL
         value: "https://fintech-banking-core-uat.onrender.com"

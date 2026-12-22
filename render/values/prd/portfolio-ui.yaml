@@ -1,7 +1,7 @@
 name: portfolio-ui
 runtime: static
 rootDir: portfolio-ui
-autoDeploy: false
+autoDeployTrigger: "off"
 buildCommand: npm ci && npm run build
 staticPublishPath: dist
 publicEnvVars:

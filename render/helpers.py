@@ -20,14 +20,23 @@ BLUEPRINT_TEMPLATE = ROOT / "render" / "blueprint.template.yaml"
 STATIC_BLUEPRINT_TEMPLATE = ROOT / "render" / "blueprint.static.template.yaml"
 RENDER_DEPLOY_WORKFLOW = ROOT / ".github" / "workflows" / "render-deploy.yml"
 
-IMAGE_ALLOWED_KEYS = {"name", "runtime", "plan", "image", "healthCheckPath", "publicEnvVars", "secretEnvVars"}
+IMAGE_ALLOWED_KEYS = {
+    "name",
+    "runtime",
+    "plan",
+    "image",
+    "healthCheckPath",
+    "autoDeployTrigger",
+    "publicEnvVars",
+    "secretEnvVars",
+}
 IMAGE_REQUIRED_KEYS = {"name", "image", "healthCheckPath"}
 STATIC_ALLOWED_KEYS = {
     "name",
     "runtime",
     "rootDir",
     "branch",
-    "autoDeploy",
+    "autoDeployTrigger",
     "buildCommand",
     "staticPublishPath",
     "routes",
@@ -37,6 +46,7 @@ STATIC_ALLOWED_KEYS = {
 }
 STATIC_REQUIRED_KEYS = {"name", "buildCommand", "staticPublishPath"}
 ALLOWED_RUNTIMES = {"image", "static"}
+ALLOWED_AUTO_DEPLOY_TRIGGERS = {"off", "commit", "checksPass"}
 ENV_KEY_PATTERN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 SERVICE_NAME_PATTERN = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 IMAGE_PATTERN = re.compile(r"^[^/\s]+/.+:[^/:\s]+$")
@@ -68,6 +78,10 @@ def effective_runtime(values: dict[str, Any]) -> str:
 
 def effective_plan(values: dict[str, Any]) -> str:
     return values.get("plan", "free")
+
+
+def effective_auto_deploy_trigger(values: dict[str, Any]) -> str:
+    return values.get("autoDeployTrigger", "off")
 
 
 def validate_service(service_id: str, path: str | Path, values: dict[str, Any]) -> None:
@@ -118,8 +132,6 @@ def validate_service(service_id: str, path: str | Path, values: dict[str, Any]) 
                 errors.append(f"{key} must be a non-empty string")
         if "branch" in values and not (isinstance(values["branch"], str) and values["branch"].strip()):
             errors.append("branch must be a non-empty string")
-        if "autoDeploy" in values and not isinstance(values["autoDeploy"], bool):
-            errors.append("autoDeploy must be a boolean")
         routes = values.get("routes")
         if routes is not None:
             if not isinstance(routes, list):
@@ -146,6 +158,15 @@ def validate_service(service_id: str, path: str | Path, values: dict[str, Any]) 
                         and isinstance(header.get("value"), str)
                     ):
                         errors.append("each header must define string path, name, and value")
+
+    if "autoDeployTrigger" in values:
+        trigger = values["autoDeployTrigger"]
+        if trigger is False:
+            errors.append('autoDeployTrigger must be quoted "off" in YAML (bare off parses as boolean false)')
+        elif not (isinstance(trigger, str) and trigger in ALLOWED_AUTO_DEPLOY_TRIGGERS):
+            errors.append(
+                f"autoDeployTrigger must be one of {', '.join(sorted(ALLOWED_AUTO_DEPLOY_TRIGGERS))}"
+            )
 
     public_env = values.get("publicEnvVars")
     if public_env is None:
@@ -203,6 +224,15 @@ def validate_secret_mappings(services: dict[str, dict[str, Any]]) -> None:
 
 
 def build_env_vars(values: dict[str, Any]) -> list[dict[str, str]]:
+    if "autoDeployTrigger" in values:
+        trigger = values["autoDeployTrigger"]
+        if trigger is False:
+            errors.append('autoDeployTrigger must be quoted "off" in YAML (bare off parses as boolean false)')
+        elif not (isinstance(trigger, str) and trigger in ALLOWED_AUTO_DEPLOY_TRIGGERS):
+            errors.append(
+                f"autoDeployTrigger must be one of {', '.join(sorted(ALLOWED_AUTO_DEPLOY_TRIGGERS))}"
+            )
+
     public_env = values.get("publicEnvVars") or {}
     secret_env = values.get("secretEnvVars") or []
     return [{"key": key, "value": value} for key, value in public_env.items()] + [
@@ -250,6 +280,8 @@ def build_headers_block(values: dict[str, Any]) -> str:
 
 def blueprint_replacements(env: str, service_id: str, values: dict[str, Any]) -> dict[str, str]:
     runtime = effective_runtime(values)
+    trigger = effective_auto_deploy_trigger(values)
+    rendered_trigger = json.dumps(trigger, ensure_ascii=False)
     common = {
         "source_path": f"render/values/{env}/{service_id}.yaml",
         "name": values["name"],
@@ -257,9 +289,7 @@ def blueprint_replacements(env: str, service_id: str, values: dict[str, Any]) ->
         "envVarsBlock": build_env_vars_block(values),
     }
     if runtime == "static":
-        auto_deploy_block = ""
-        if "autoDeploy" in values:
-            auto_deploy_block = f"    autoDeploy: {'true' if values['autoDeploy'] else 'false'}\n"
+        auto_deploy_block = f"    autoDeployTrigger: {rendered_trigger}\n"
         if values.get("branch"):
             auto_deploy_block += f"    branch: {values['branch']}\n"
         return {
@@ -276,6 +306,7 @@ def blueprint_replacements(env: str, service_id: str, values: dict[str, Any]) ->
         "plan": effective_plan(values),
         "image": values["image"],
         "healthCheckPath": values["healthCheckPath"],
+        "autoDeployTrigger": rendered_trigger,
     }
 
 

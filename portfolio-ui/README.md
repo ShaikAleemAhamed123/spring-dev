@@ -80,7 +80,7 @@ Because Render Static Sites compile assets at build time, changing any `VITE_*` 
 - Values source of truth: `render/values/{dev,perf,uat,prd}/portfolio-ui.yaml`
 - Generated Blueprints: `render/generated-blueprints/{dev,perf,uat,prd}/portfolio-ui.yaml` (run `python3 render/render.py`)
 - Releases are triggered manually via [`main.yml`](../.github/workflows/main.yml) (`deploy-static` skips Docker/GHCR).
-- `autoDeploy: false` prevents merges from bypassing `main.yml`.
+- `autoDeployTrigger: "off"` replaces deprecated `autoDeploy: false` so merges never trigger premature deploys bypassing `main.yml` (Blueprint Auto-Sync is a separate Render Dashboard toggle).
 
 ### Observability & Geolocation Decisions
 
