@@ -15,7 +15,7 @@
     { "label": "Let's talk", "href": "#contact", "variant": "outline", "icon": "mail" },
     {
       "label": "Resume",
-      "href": "https://drive.google.com/file/d/17uP64AwpO_L-kER2qxRejsJmaDgUeHw-/view?usp=sharing",
+      "href": "/Aleem_Ahamed_Shaik_Resume.pdf",
       "variant": "ghost",
       "icon": "external",
       "external": true

@@ -63,6 +63,11 @@ test.describe('portfolio-ui interactive E2E', () => {
     expect(envRes.status()).toBe(200)
     expect(await envRes.text()).toContain('window.__APP_CONFIG__')
 
+    // Verify static Resume PDF is served directly with PDF content type
+    const resumeRes = await page.request.get('/Aleem_Ahamed_Shaik_Resume.pdf')
+    expect(resumeRes.status()).toBe(200)
+    expect(resumeRes.headers()['content-type']).toContain('application/pdf')
+
     // Tech icons inside Toolkit
     expect(await page.locator('#toolkit [role="tabpanel"] button svg').count()).toBeGreaterThan(6)
 

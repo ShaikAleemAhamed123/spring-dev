@@ -27,6 +27,15 @@ describe('content/*.json schemas and SEO generation', () => {
     expect(achievements).toMatch(/4TH/)
     expect(achievements).toMatch(/Google engineers/i)
     expect(contact).not.toMatch(/n8n\.cloud|portfolioreactapp-backend/i)
+    const contactJson = JSON.parse(contact) as { resume: { href: string } }
+    const heroJson = JSON.parse(fs.readFileSync(path.join(contentDir, 'hero.json'), 'utf8')) as {
+      actions: Array<{ label: string; href: string }>
+    }
+    const heroResumeHref = heroJson.actions.find((item) => item.label === 'Resume')?.href
+    expect(contactJson.resume.href).toBe('/Aleem_Ahamed_Shaik_Resume.pdf')
+    expect(heroResumeHref).toBe('/Aleem_Ahamed_Shaik_Resume.pdf')
+    expect(fs.existsSync(path.join(publicDir, 'Aleem_Ahamed_Shaik_Resume.pdf'))).toBe(true)
+    expect(fs.existsSync(path.join(publicDir, 'Aleem_Ahamed_Shaik_Resume.docx'))).toBe(true)
   })
 
   it('emits escaped SEO metadata and JSON-LD Person schema', () => {

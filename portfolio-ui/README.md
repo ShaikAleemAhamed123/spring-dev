@@ -46,7 +46,7 @@ All copy, links, metrics, projects, experience, and theme palettes live under `c
 | `content/achievements.json` | Awards, presenter highlights, hackathon placements |
 | `content/toolkit.json` | Capability matrix groups (`icon` mapped via `src/lib/iconRegistry.ts`) |
 | `content/education.json` | Degree, CPI, campus leadership, competitive coding |
-| `content/contact.json` | Email/phone (`showPhone` toggle), Resume URL, form copy, `{year}` footer template |
+| `content/contact.json` | Email/phone (`showPhone` toggle), Resume URL (`/Aleem_Ahamed_Shaik_Resume.pdf`; ATS-friendly `.docx` source also hosted at `/Aleem_Ahamed_Shaik_Resume.docx`), form copy, `{year}` footer template |
 | `content/themes.json` | Named theme presets (`alabaster` / Studio, `graphite` / Obsidian, `sandstone` / Forest) mapped to CSS custom properties |
 
 Any invalid URL, duplicate slug, broken diagram edge reference, or missing theme token fails `npm run build` and `npm test` via `scripts/contentSchemas.ts`.

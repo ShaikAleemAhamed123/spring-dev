@@ -95,7 +95,7 @@ export function CommandPalette({
       id: 'action-open-resume',
       group: 'Actions',
       label: data.contact.resume.label,
-      hint: 'External PDF',
+      hint: 'PDF',
       icon: ArrowUpRight,
       onSelect: () => {
         window.open(data.contact.resume.href, '_blank', 'noopener,noreferrer')
