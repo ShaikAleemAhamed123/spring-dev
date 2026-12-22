@@ -8,6 +8,7 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/01-junior-expense-tracker:prd
     healthCheckPath: /actuator/health
+    autoDeployTrigger: "off"
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: "prd,auth"

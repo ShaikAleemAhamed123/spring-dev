@@ -49,6 +49,12 @@ secretEnvVars:                          # rendered as `sync: false`; values live
   UI service values set explicit URLs such as
   `https://fintech-banking-core-dev.onrender.com`. Keep Render service names
   stable because the service URL follows the name.
+- **Service auto-deploy defaults to `autoDeployTrigger: "off"`** (replacing
+  Render's deprecated `autoDeploy: false`) in both `image` and `static`
+  templates so Blueprint syncs never trigger premature deploys before
+  `main.yml` builds images and runs `sync-env`. Quote `"off"` in YAML values
+  so PyYAML 1.1 does not coerce bare `off` to boolean `false`. Note that
+  **Blueprint Auto-Sync** is a separate UI-only toggle in Render's Dashboard.
 - Every `secretEnvVars` key must have an explicit `SYNC_SECRET_<KEY>: ${{ secrets.<KEY> }}`
   mapping in [`.github/workflows/render-deploy.yml`](../.github/workflows/render-deploy.yml).
   `render.py check` fails if a key is declared without a mapping.

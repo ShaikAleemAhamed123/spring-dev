@@ -8,4 +8,5 @@ services:
     image:
       url: {{image}}
     healthCheckPath: {{healthCheckPath}}
+    autoDeployTrigger: {{autoDeployTrigger}}
 {{envVarsBlock}}

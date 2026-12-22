@@ -5,6 +5,7 @@
 #
 # Required keys: name, image, healthCheckPath
 # Optional keys: runtime (default: image), plan (default: free),
+#                autoDeployTrigger (default: "off"; "off" | "commit" | "checksPass"),
 #                publicEnvVars (default: {}), secretEnvVars (default: [])
 #
 # The filename must match the service folder and the image basename.

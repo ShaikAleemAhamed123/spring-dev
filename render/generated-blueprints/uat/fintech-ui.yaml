@@ -8,6 +8,7 @@ services:
     image:
       url: ghcr.io/shaikaleemahamed123/spring-dev/fintech-ui:uat
     healthCheckPath: /
+    autoDeployTrigger: "off"
     envVars:
       - key: VITE_EXPENSE_API_BASE_URL
         value: "https://fintech-expense-tracker-uat.onrender.com"
