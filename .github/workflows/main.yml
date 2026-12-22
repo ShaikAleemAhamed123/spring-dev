@@ -26,7 +26,7 @@ on:
         type: boolean
         default: true
       sync-env:
-        description: 'Sync Render env vars/secrets even when deploy is false (skips CI & image builds when deploy=false and push-images=false)'
+        description: 'Sync Render env vars/secrets (deploy=true always syncs first)'
         type: boolean
         default: false
       image-tag:
