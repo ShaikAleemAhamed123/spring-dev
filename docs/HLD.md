@@ -112,7 +112,7 @@ Standard combinations via `SPRING_PROFILES_ACTIVE`:
 
 1. **Always available locally (Pull mode):** `/actuator/prometheus` is exposed everywhere (paired with `observability/docker-compose.yml` running Prometheus scraping `:8081`, `:8082`, and `:8083` every `5s` + Grafana on `:3000`).
 2. **Activated automatically in cloud deployments (Push mode):** When `GRAFANA_OTLP_ENDPOINT` (or `OTLP_ENDPOINT`) is supplied, `ObservabilityDefaultsEnvironmentPostProcessor` enables OTLP push for metrics (`/v1/metrics` every `15s`), traces (`/v1/traces` at `1.0` sampling), and logs (`/v1/logs`), plus Spring Boot ECS JSON console logging (`logging.structured.format.console=ecs`).
-3. **End-to-End Frontend-to-Backend Tracing:** When `VITE_FARO_COLLECTOR_URL` is set, `@grafana/faro-web-tracing` injects W3C `traceparent` headers onto API calls targeting `VITE_EXPENSE_API_BASE_URL`/`VITE_WALLET_API_BASE_URL` in `fintech-ui` and `VITE_BANKING_API_BASE_URL` in `banking-ui`, linking browser Web Vitals/errors to Spring Boot spans and logs (`traceId`/`spanId` in MDC).
+3. **End-to-End Frontend-to-Backend Tracing & Shared Faro Collector:** All three UIs (`fintech-ui`, `banking-ui`, and `portfolio-ui`) share the single repo-level `VITE_FARO_COLLECTOR_URL` collector (differentiated by `app` / `environment`; every UI origin such as `https://portfolio-ui-j3y5.onrender.com` must be allowlisted in that Faro app's **Allowed origins**). When set, `@grafana/faro-web-tracing` injects W3C `traceparent` headers onto API calls targeting `VITE_EXPENSE_API_BASE_URL`/`VITE_WALLET_API_BASE_URL` in `fintech-ui`, `VITE_BANKING_API_BASE_URL` in `banking-ui`, and `VITE_CONTACT_API_BASE_URL` (when set) in `portfolio-ui`, linking browser Web Vitals/errors to Spring Boot spans and logs (`traceId`/`spanId` in MDC). In `portfolio-ui` `prd`, public flag `VITE_FARO_TRACK_GEOLOCATION: "true"` pairs with Grafana Cloud **Settings → Geolocation → Level 3: City** for IP-based MaxMind location insights (no browser prompt; VPN/proxy/carrier-NAT users report the exit gateway city).
 4. **Portable Dashboards:** Three platform dashboards (`platform-jvm.json`, `platform-apm.json`, `platform-infrastructure.json`) automatically support any new service inheriting `observability-library` via `$datasource`, `$environment` (single-select: `local`, `dev`, `perf`, `uat`, `prd`), and `$application`. Business-domain visualizations live separately in `fintech-business.json`.
 
 ### 3.4 Shared Mail Delivery (`common/mail-library`)
@@ -138,14 +138,15 @@ Project `02-mid-sde2-fintech-wallet` defines the expected architectural standard
 
 ---
 
-## 4. Runtime Configuration & Edge Delivery (`fintech-ui`, `banking-ui`)
+## 4. Runtime Configuration & Edge Delivery (`fintech-ui`, `banking-ui`, `portfolio-ui`)
 
-Render deploys each environment from the **same immutable container image tag per UI (`ghcr.io/.../fintech-ui:<env>`, `ghcr.io/.../banking-ui:<env>`)** without rebuilding per environment URL:
+Render deploys each environment for `fintech-ui` and `banking-ui` from the **same immutable container image tag per UI (`ghcr.io/.../fintech-ui:<env>`, `ghcr.io/.../banking-ui:<env>`)** without rebuilding per environment URL; `portfolio-ui` runs as a **Render Static Site (`runtime: static`)** and emits `dist/env-config.js` at build time via `scripts/write-env-config.mjs`:
 
-1. At container boot, Nginx runs `/docker-entrypoint.d/40-env-config.sh` (`chmod +x`), writing `/usr/share/nginx/html/env-config.js` from runtime environment variables:
+1. Both models write `/env-config.js` (`window.__APP_CONFIG__`) from environment variables (`40-env-config.sh` at container boot for Docker UIs; `write-env-config.mjs` after `vite build` for `portfolio-ui`):
    - `fintech-ui`: `VITE_EXPENSE_API_BASE_URL`, `VITE_WALLET_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_COLLECTOR_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_ENV`.
    - `banking-ui`: `VITE_BANKING_API_BASE_URL`, `VITE_GOOGLE_CLIENT_ID`, `VITE_FARO_COLLECTOR_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_ENV`.
-2. Each UI's `nginx.conf` serves `/env-config.js` with `Cache-Control: no-store, no-cache, must-revalidate` so browsers never cache stale API origins across deployments.
+   - `portfolio-ui`: `VITE_SITE_URL`, `VITE_DEFAULT_THEME` (`graphite` / Carbon), `VITE_GITHUB_USERNAME`, `VITE_ENABLE_LIVE_GITHUB`, `VITE_CONTACT_MODE`, `VITE_CONTACT_API_BASE_URL`, `VITE_FARO_COLLECTOR_URL`, `VITE_FARO_APP_NAME`, `VITE_FARO_ENV`, `VITE_FARO_TRACK_GEOLOCATION` (`"true"` in `prd`, `"false"` elsewhere).
+2. Each UI's Nginx config / Render Static headers serve `/env-config.js` with `Cache-Control: no-store, no-cache, must-revalidate` so browsers never cache stale config across deployments.
 3. `index.html` loads `/env-config.js` synchronously before the React entrypoint, and `runtimeConfig.ts` reads `window.__APP_CONFIG__` first, falling back to Vite's `import.meta.env` for local `npm run dev`.
 4. In `perf` (`render/values/perf/fintech-ui.yaml` and `render/values/perf/banking-ui.yaml`), `VITE_GOOGLE_CLIENT_ID` is intentionally omitted for both UIs so `AuthControls.tsx` presents a manual Bearer token field instead of Google Sign-In.
 

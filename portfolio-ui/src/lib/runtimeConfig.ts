@@ -8,6 +8,7 @@ export interface AppRuntimeConfig {
   VITE_FARO_COLLECTOR_URL?: string
   VITE_FARO_APP_NAME?: string
   VITE_FARO_ENV?: string
+  VITE_FARO_TRACK_GEOLOCATION?: string
 }
 
 declare global {

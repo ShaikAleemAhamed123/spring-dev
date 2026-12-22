@@ -14,6 +14,7 @@ const KEYS = [
   'VITE_FARO_COLLECTOR_URL',
   'VITE_FARO_APP_NAME',
   'VITE_FARO_ENV',
+  'VITE_FARO_TRACK_GEOLOCATION',
 ]
 
 function buildRuntimeConfig(env = process.env) {

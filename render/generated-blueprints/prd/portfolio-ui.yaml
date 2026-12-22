@@ -25,6 +25,8 @@ services:
         value: "portfolio-ui"
       - key: VITE_FARO_ENV
         value: "prd"
+      - key: VITE_FARO_TRACK_GEOLOCATION
+        value: "true"
       - key: VITE_FARO_COLLECTOR_URL
         sync: false
     routes:

@@ -13,6 +13,7 @@ publicEnvVars:
   VITE_CONTACT_MODE: mailto
   VITE_FARO_APP_NAME: portfolio-ui
   VITE_FARO_ENV: uat
+  VITE_FARO_TRACK_GEOLOCATION: "false"
 secretEnvVars:
   - VITE_FARO_COLLECTOR_URL
 routes:

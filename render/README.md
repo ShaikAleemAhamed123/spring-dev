@@ -130,7 +130,13 @@ matching GitHub Environment (`dev`, `perf`, `uat`, `prd`) or at repository scope
 - Required for CD: `RENDER_API_KEY` (used by `render-deploy.yml` and
   `resolve_render_perf_urls.py`).
 - Optional observability: `GRAFANA_OTLP_ENDPOINT`,
-  `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL`.
+  `GRAFANA_OTLP_AUTH_HEADER`, `VITE_FARO_COLLECTOR_URL` (single repo-level
+  Faro collector shared across `fintech-ui`, `banking-ui`, and `portfolio-ui`
+  — add each deployed UI origin, such as
+  `https://portfolio-ui-j3y5.onrender.com`, to **Allowed origins** in that
+  shared Grafana Cloud Frontend app; `portfolio-ui` `prd` enables City-level
+  IP geolocation via public env var `VITE_FARO_TRACK_GEOLOCATION: "true"`
+  plus **Settings → Geolocation → Level 3: City** in Grafana Cloud).
 - `03-fintech-banking-core` email in `dev` / `uat` / `prd`: `GMAIL_CLIENT_ID`,
   `GMAIL_CLIENT_SECRET`, `GMAIL_REFRESH_TOKEN`, and `SPRING_MAIL_USERNAME`
   (the sending Gmail address). Render Free blocks outbound SMTP ports `25`,
@@ -222,7 +228,8 @@ trigger. Empty/missing secrets are skipped and never overwrite existing values;
 an unmapped declared secret logs a warning. Re-run this whenever a GitHub Secret
 changes because GitHub does not trigger workflows on secret updates. For the
 banking services run it for `03-fintech-banking-core` to sync Gmail/OTLP secrets
-and for `banking-ui` to sync `VITE_FARO_COLLECTOR_URL`.
+and for `banking-ui` (and `portfolio-ui` / `fintech-ui`) to sync the shared
+`VITE_FARO_COLLECTOR_URL`.
 
 ### 6. Deploy
 

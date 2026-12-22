@@ -19,5 +19,8 @@ describe('runtimeConfig', () => {
     expect(getBooleanConfig('VITE_ENABLE_LIVE_GITHUB', true)).toBe(false)
     window.__APP_CONFIG__ = { VITE_ENABLE_LIVE_GITHUB: 'TRUE' }
     expect(getBooleanConfig('VITE_ENABLE_LIVE_GITHUB', false)).toBe(true)
+    expect(getBooleanConfig('VITE_FARO_TRACK_GEOLOCATION', false)).toBe(false)
+    window.__APP_CONFIG__ = { VITE_FARO_TRACK_GEOLOCATION: 'true' }
+    expect(getBooleanConfig('VITE_FARO_TRACK_GEOLOCATION', false)).toBe(true)
   })
 })

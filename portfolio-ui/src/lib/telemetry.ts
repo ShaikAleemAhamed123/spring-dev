@@ -5,6 +5,7 @@ export interface TelemetryOptions {
   appName?: string
   environment?: string
   backendUrls?: string[]
+  trackGeolocation?: boolean
 }
 
 export interface ApiTelemetryEvent {
@@ -60,6 +61,7 @@ export function initTelemetry(options: TelemetryOptions): Promise<Faro | null> {
     .then(([faroSdk, faroTracing]) => {
       activeFaro = faroSdk.initializeFaro({
         url,
+        trackGeolocation: options.trackGeolocation ?? false,
         app: {
           name: options.appName?.trim() || 'portfolio-ui',
           version: '1.0.0',

@@ -39,7 +39,7 @@ All copy, links, metrics, projects, experience, and theme palettes live under `c
 | File | Controls |
 | :--- | :--- |
 | `content/site.json` | Identity, email/phone, socials, SEO meta, nav links, section order/visibility, feature flags, UI labels |
-| `content/hero.json` | Hero eyebrow, headline, statement, CTAs (plus optional schema fields retained for extensibility) |
+| `content/hero.json` | Hero eyebrow, cycling typewriter phrases (`headlineCycle`), static fallback headline, statement, CTAs (plus optional schema fields retained for extensibility) |
 | `content/summary.json` | Executive summary and engineering principle cards |
 | `content/projects.json` | Category taxonomy, curated project entries (`visible` flag, `bentoSpan`, ROI `metrics`, declarative SVG `diagram`, optional `cover`) |
 | `content/experience.json` | Roles, periods, animated counters, bullet highlights, clickable skill chips |
@@ -68,6 +68,7 @@ To use a real project screenshot instead of the generated SVG schematic, place t
 | `VITE_FARO_COLLECTOR_URL` | `""` | Optional Grafana Cloud Faro collector URL (synced from GitHub Secrets) |
 | `VITE_FARO_APP_NAME` | `portfolio-ui` | Faro application identifier |
 | `VITE_FARO_ENV` | Build mode / env | Faro environment tag (`local`, `dev`, `perf`, `uat`, `prd`) |
+| `VITE_FARO_TRACK_GEOLOCATION` | `false` | Public flag enabling Faro IP-based geolocation (`session.overrides.geoLocationTrackingEnabled`); set `"true"` in `prd`, `"false"` in `dev`/`perf`/`uat` |
 
 Because Render Static Sites compile assets at build time, changing any `VITE_*` variable requires a rebuild (`render-deploy.yml` with `deploy=true` handles env sync followed by deploy trigger automatically).
 
@@ -75,7 +76,14 @@ Because Render Static Sites compile assets at build time, changing any `VITE_*` 
 
 `portfolio-ui` is deployed as a free **Render Static Site** (`runtime: static`, zero cold starts, global CDN):
 
+- Production URL: `https://portfolio-ui-j3y5.onrender.com`
 - Values source of truth: `render/values/{dev,perf,uat,prd}/portfolio-ui.yaml`
 - Generated Blueprints: `render/generated-blueprints/{dev,perf,uat,prd}/portfolio-ui.yaml` (run `python3 render/render.py`)
 - Releases are triggered manually via [`main.yml`](../.github/workflows/main.yml) (`deploy-static` skips Docker/GHCR).
 - `autoDeploy: false` prevents merges from bypassing `main.yml`.
+
+### Observability & Geolocation Decisions
+
+- **Shared Faro collector:** `fintech-ui`, `banking-ui`, and `portfolio-ui` intentionally share the single repo-level GitHub Secret `VITE_FARO_COLLECTOR_URL` (no separate per-app secret). Add `https://portfolio-ui-j3y5.onrender.com` under **Settings → Application → Allowed origins** on that shared Grafana Cloud Frontend app; events are distinguished by `app="portfolio-ui"` and `env="prd"`.
+- **City-level geolocation (double opt-in):** Enabled in `prd` via public env var `VITE_FARO_TRACK_GEOLOCATION: "true"` (disabled in `dev`/`perf`/`uat` and local defaults) **and** in Grafana Cloud (**Settings → Geolocation → Enable geolocation → Level 3: City**).
+- **IP-based lookup & caveats:** Grafana resolves location server-side from visitor IP (MaxMind GeoLite2) — no browser permission prompt, and `Permissions-Policy: geolocation=()` does **not** block it. Corporate VPN/proxy/VDI users and some carrier-NAT connections resolve to the exit/hub city rather than their physical city. Ad/tracker blockers (`(blocked:other)`) fail silently without affecting the UI.

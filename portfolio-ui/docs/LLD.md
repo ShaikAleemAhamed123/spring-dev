@@ -45,7 +45,7 @@ Every JSON file in `content/` is parsed via Zod v4 in `portfolioSeoPlugin()` (`b
 - **`ContentRepository` (`src/lib/content/load.ts`):** Exposes `load(): PortfolioData`, isolating UI components from the storage mechanism (static JSON today; swappable for remote CMS later).
 - **Root State (`src/App.tsx`):**
   - `themeId` / `selectTheme` via `useTheme(data.themes)` — priority order: `localStorage` → `VITE_DEFAULT_THEME` → `prefers-color-scheme` (when `respectSystemPreference: true`) → `themes.default`.
-  - `activeSection` via `useScrollSpy(enabledSections)` using `IntersectionObserver`.
+  - `activeSection` via `useScrollSpy(enabledSections)` using an `rAF`-throttled scroll-position spy (probe line at `34%` viewport height, pinning the final section within `48px` of page bottom).
   - `statsByRepo` via `useGithubStats` (disabled cleanly when `VITE_ENABLE_LIVE_GITHUB=false` or `site.features.liveGithubStats=false`).
   - `activeSkillFilter` cross-links **Toolkit**, **Experience**, and **Projects** (clicking a skill chip toggles filtering/highlighting across all three sections).
   - `selectedSlug` opens `ProjectDossierDialog` with `ArrowLeft`/`ArrowRight` project traversal and Radix focus restoration on `Esc`.
@@ -84,9 +84,16 @@ Tailwind v4 `@theme inline` maps semantic utility classes (`bg-card`, `text-prim
 - Records request duration, status, and optional `errorCode` to Grafana Faro (`recordApiTelemetry`).
 - Parses `ProblemDetail` (`detail`, `title`, `errorCode`, `fieldErrors`) and fallback `{ error }` payloads into `ApiError`.
 
+### 5.4 Telemetry (`src/lib/telemetry.ts`)
+- Lazy-loads `@grafana/faro-web-sdk` and `@grafana/faro-web-tracing` via dynamic `import()` only when `VITE_FARO_COLLECTOR_URL` is non-empty (no-op in local/test runs).
+- Forwards `trackGeolocation` (`getBooleanConfig('VITE_FARO_TRACK_GEOLOCATION', false)`) into `initializeFaro`, setting `session.overrides.geoLocationTrackingEnabled`. IP-based lookup runs server-side in Grafana Cloud (not `navigator.geolocation`), so `Permissions-Policy: geolocation=()` does not block it; VPN/proxy/carrier-NAT traffic resolves to the exit gateway city.
+- Shares the single repo-level `VITE_FARO_COLLECTOR_URL` collector across `fintech-ui`, `banking-ui`, and `portfolio-ui`; events are tagged with `app: portfolio-ui` and `env: <VITE_FARO_ENV>`.
+
 ---
 
 ## 6. Component Highlights
+
+- **`HeroSection`:** Cycles `hero.headlineCycle` (`Backend systems` → `React & TypeScript` → `Payment platforms` → `Observability` → `GitOps & CI/CD` → `Applied AI`) with a re-drawn inline SVG underline and steady second line (`built for scale.`) inside a reserved `min-h-[1.35em]` slot (static fallback under `prefers-reduced-motion`, `@media print`, and `sr-only`).
 
 - **`ArchitectureDiagram`:** Converts percentage coordinates (`0..100`) to an SVG `600×220` (`600×180` compact) canvas with unique `useId()` dot-grid patterns, animated `stroke-dashoffset` flow lines (disabled under `prefers-reduced-motion`), and focusable/hoverable node tooltips.
 - **`CommandPalette`:** Lightweight accessible filter listbox inside shadcn `Dialog` (avoids extra `cmdk` bundle weight), supporting `ArrowUp`, `ArrowDown`, `Enter`, and `Esc` across Navigate, Projects, Filter by skill, Actions, and Themes.
@@ -101,11 +108,11 @@ Tailwind v4 `@theme inline` maps semantic utility classes (`bg-card`, `text-prim
 ## 7. Build-Time Scripts & Verification
 
 - **`scripts/seoPlugin.ts`:** Runs Zod validation, escapes HTML attributes, escapes `<` as `\u003c` inside JSON-LD, and emits `robots.txt` + `sitemap.xml` (when canonical URL is known).
-- **`scripts/write-env-config.mjs`:** Writes strictly allowlisted `VITE_*` keys via `JSON.stringify` into `dist/env-config.js` after `vite build`.
+- **`scripts/write-env-config.mjs`:** Writes strictly allowlisted `VITE_*` keys (including `VITE_FARO_TRACK_GEOLOCATION`) via `JSON.stringify` into `dist/env-config.js` after `vite build`.
 - **Test Coverage:**
   - `tests/content/schema.test.ts` — full JSON schema & SEO validation plus guardrails confirming excluded entries/legacy URLs stay absent.
-  - `tests/lib/theme.test.ts` — precedence, system polarity, CSS variable application.
-  - `tests/lib/runtimeConfig.test.ts` — `window.__APP_CONFIG__` precedence & boolean parsing.
+  - `tests/lib/theme.test.ts` — precedence, system polarity, CSS variable application (defaults to `graphite` / Carbon).
+  - `tests/lib/runtimeConfig.test.ts` — `window.__APP_CONFIG__` precedence & boolean parsing (including `VITE_FARO_TRACK_GEOLOCATION`).
   - `tests/api/contactTransport.test.ts` — `mailto`, `webhook`, `api`, fallback, and `ProblemDetail` handling.
   - `tests/api/githubClient.test.ts` — caching & rate-limit resilience.
   - `tests/App.test.tsx` — section rendering, filtering, dossier keyboard traversal, `No public link`, `⌘K` palette theme switching, and form validation.
