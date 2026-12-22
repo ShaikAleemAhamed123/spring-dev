@@ -8,7 +8,7 @@ on:
         type: string
         default: 'local'
       service:
-        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
+        description: 'Folder name (e.g. 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui, portfolio-ui) or all'
         type: string
         default: 'all'
       profile:
@@ -30,7 +30,7 @@ on:
         default: 'local'
         required: true
       service:
-        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui) or all'
+        description: 'Folder name (e.g. 01-junior-expense-tracker, 02-mid-sde2-fintech-wallet, 03-fintech-banking-core, fintech-ui, banking-ui, portfolio-ui) or all'
         type: string
         default: 'all'
         required: true
@@ -94,6 +94,7 @@ jobs:
           cache-dependency-path: |
             fintech-ui/package-lock.json
             banking-ui/package-lock.json
+            portfolio-ui/package-lock.json
 
       - name: Set up k6
         uses: grafana/setup-k6-action@v1
@@ -151,6 +152,7 @@ jobs:
           cache-dependency-path: |
             fintech-ui/package-lock.json
             banking-ui/package-lock.json
+            portfolio-ui/package-lock.json
 
       - name: Check UI bundle performance budget
         if: needs.discover.outputs.has_ui == 'true'

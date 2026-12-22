@@ -1,0 +1,40 @@
+{
+  "eyebrow": "07 / Contact",
+  "title": "Let's talk.",
+  "subtitle": "Open to SDE-2, backend & full-stack roles.",
+  "email": "shaikaleemahamed786@gmail.com",
+  "phone": "+91 8125636609",
+  "showPhone": true,
+  "copyEmailLabel": "Copy email",
+  "copyPhoneLabel": "Copy phone",
+  "copiedLabel": "Copied",
+  "backToTopLabel": "Back to top",
+  "resume": {
+    "label": "View Resume",
+    "href": "/Aleem_Ahamed_Shaik_Resume.pdf",
+    "external": true
+  },
+  "form": {
+    "title": "Quick note",
+    "description": "Fastest response via email.",
+    "nameLabel": "Name",
+    "namePlaceholder": "Your name",
+    "emailLabel": "Email",
+    "emailPlaceholder": "you@company.com",
+    "messageLabel": "Message",
+    "messagePlaceholder": "Tell me about the role, team, or problem you are hiring for…",
+    "submitLabel": "Send message",
+    "sendingLabel": "Sending…",
+    "mailtoDraftLabel": "Send email",
+    "successTitle": "Opening email app.",
+    "successBody": "Thanks for reaching out — I'll respond shortly.",
+    "mailtoSuccessBody": "Addressed directly to shaikaleemahamed786@gmail.com with your message pre-filled.",
+    "errorFallback": "Could not send your message right now. Please email me directly instead.",
+    "errors": {
+      "name": "Please enter your name.",
+      "email": "Please enter a valid email address.",
+      "message": "Please enter a message between 10 and 2000 characters."
+    }
+  },
+  "footerTemplate": "© {year} Aleem Ahamed Shaik · Bengaluru, India"
+}

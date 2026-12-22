@@ -1,0 +1,27 @@
+{
+  "eyebrow": "06 / Education",
+  "title": "Education.",
+  "items": [
+    {
+      "icon": "graduation",
+      "label": "Degree",
+      "heading": "NIT Raipur",
+      "meta": "B.Tech CSE · 2020–2024 · CPI 9.67",
+      "body": "DSA, DBMS, OS, Networks & Software Engineering."
+    },
+    {
+      "icon": "users",
+      "label": "Leadership",
+      "heading": "TCP · ACE · HackClub",
+      "meta": "NIT Raipur · 2021–2024",
+      "body": "DSA Mentor & web dev team lead for campus clubs."
+    },
+    {
+      "icon": "award",
+      "label": "Coding",
+      "heading": "CodeChef 3-Star",
+      "meta": "Competitive Programming",
+      "body": "Algorithms & data structures in C++ and Java."
+    }
+  ]
+}

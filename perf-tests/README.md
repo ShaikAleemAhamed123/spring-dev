@@ -13,6 +13,7 @@ Standard **Grafana k6** performance framework with a reusable shared library (`c
 - `services/fintech-ui.js` — Static shell & runtime `/env-config.js` (`Cache-Control: no-store`) availability/latency check. For UI asset payload budgets, run `cd fintech-ui && npm run perf:budget`.
 - `services/03-fintech-banking-core.js` — Session setup, seeded account ping-pong transfers (`POST /api/transfers` alternating direction with `1`-cent unique references), account/ledger reads, and pool diagnostics.
 - `services/banking-ui.js` — Static shell & runtime `/env-config.js` (`Cache-Control: no-store`) availability/latency check. For UI asset payload budgets, run `cd banking-ui && npm run perf:budget`.
+- `services/portfolio-ui.js` — Static shell, JSON-LD SEO markup, and `/env-config.js` (`Cache-Control: no-store`) availability/latency check (`runtime: static` Render CDN). For UI asset payload budgets, run `cd portfolio-ui && npm run perf:budget`.
 
 ## Running Locally
 
@@ -30,6 +31,7 @@ mvn -pl 03-fintech-banking-core spring-boot:run -Dspring-boot.run.profiles=local
 # Terminal 5-6 (optional if testing the UIs):
 cd fintech-ui && npm run perf:budget && npx vite preview --port 5173
 cd banking-ui && npm run perf:budget && npx vite preview --port 5174
+cd portfolio-ui && npm run perf:budget && npx vite preview --port 5175
 ```
 
 Run tests with [`run.sh`](./run.sh) (uses native `k6` if installed, or `docker run grafana/k6:latest` otherwise):

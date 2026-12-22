@@ -1,0 +1,93 @@
+{
+  "eyebrow": "Deutsche Bank · Bengaluru",
+  "headlineLead": "Backend, React &",
+  "headlineAccent": "applied AI",
+  "headlineTail": "built for scale.",
+  "headlineCycle": [
+    "Backend systems",
+    "React & TypeScript",
+    "Payment platforms",
+    "Observability",
+    "GitOps & CI/CD",
+    "Applied AI"
+  ],
+  "statement": "Systems that stay fast under real load.",
+  "highlightMetrics": [
+    { "value": "67%", "label": "Prod MTTR cut" },
+    { "value": "60%", "label": "Faster replay" },
+    { "value": "3+", "label": "Observable flows" },
+    { "value": "2×", "label": "Outstanding" }
+  ],
+  "actions": [
+    { "label": "See the work", "href": "#projects", "variant": "primary", "icon": "arrowDown" },
+    { "label": "Let's talk", "href": "#contact", "variant": "outline", "icon": "mail" },
+    {
+      "label": "Resume",
+      "href": "/Aleem_Ahamed_Shaik_Resume.pdf",
+      "variant": "ghost",
+      "icon": "external",
+      "external": true
+    }
+  ],
+  "telemetryHud": {
+    "badge": "Interactive workbench",
+    "statusLabel": "Switch flows or compare outcomes",
+    "tabs": [
+      {
+        "id": "ai",
+        "label": "AI RCA",
+        "subtitle": "Multi-agent RAG incident triage",
+        "outcome": "67% lower prod MTTR",
+        "nodes": [
+          { "id": "alerts", "label": "Telemetry", "role": "Traces, logs & metrics", "x": 15, "y": 50, "tone": "amber" },
+          { "id": "rag", "label": "RAG Service", "role": "Evidence retrieval", "x": 50, "y": 28, "tone": "primary" },
+          { "id": "adk", "label": "Google ADK", "role": "Agent orchestration", "x": 50, "y": 74, "tone": "accent" },
+          { "id": "ui", "label": "RCA Advisory", "role": "Scored triage + SSE", "x": 85, "y": 50, "tone": "emerald" }
+        ],
+        "edges": [
+          { "from": "alerts", "to": "rag", "label": "Context" },
+          { "from": "alerts", "to": "adk", "label": "Signals" },
+          { "from": "rag", "to": "ui", "label": "Evidence" },
+          { "from": "adk", "to": "ui", "label": "Report" }
+        ],
+        "tags": ["Vertex AI", "Google ADK", "RAG", "FastAPI", "gRPC"]
+      },
+      {
+        "id": "payments",
+        "label": "Banking Core",
+        "subtitle": "Idempotent transfers & ordered locks",
+        "outcome": "Zero duplicate debits on retry",
+        "nodes": [
+          { "id": "client", "label": "React Console", "role": "OIDC + idempotency key", "x": 15, "y": 50, "tone": "accent" },
+          { "id": "api", "label": "Banking Core", "role": "Ascending-ID row locks", "x": 50, "y": 28, "tone": "primary" },
+          { "id": "audit", "label": "Audit Trail", "role": "REQUIRES_NEW ledger", "x": 50, "y": 74, "tone": "emerald" },
+          { "id": "mail", "label": "Async Mail", "role": "Gmail API HTTPS :443", "x": 85, "y": 50, "tone": "amber" }
+        ],
+        "edges": [
+          { "from": "client", "to": "api", "label": "HTTPS" },
+          { "from": "api", "to": "audit", "label": "TX" },
+          { "from": "api", "to": "mail", "label": "Async" }
+        ],
+        "tags": ["Java 21", "Spring Boot", "Temporal", "PESSIMISTIC_WRITE"]
+      },
+      {
+        "id": "cloud",
+        "label": "GitOps CI",
+        "subtitle": "BFS CI & drift-gated Blueprints",
+        "outcome": "Zero Blueprint drift across 4 envs",
+        "nodes": [
+          { "id": "pr", "label": "PR CI (BFS)", "role": "Changed + dependents", "x": 15, "y": 50, "tone": "primary" },
+          { "id": "gitops", "label": "Render GitOps", "role": "Generated Blueprints", "x": 50, "y": 28, "tone": "accent" },
+          { "id": "k6", "label": "k6 + Budgets", "role": "SLO & ≤320 kB gzip", "x": 50, "y": 74, "tone": "amber" },
+          { "id": "obs", "label": "Grafana / Faro", "role": "OTLP + Web Vitals", "x": 85, "y": 50, "tone": "emerald" }
+        ],
+        "edges": [
+          { "from": "pr", "to": "gitops", "label": "Drift" },
+          { "from": "pr", "to": "k6", "label": "Gate" },
+          { "from": "gitops", "to": "obs", "label": "OTLP" }
+        ],
+        "tags": ["GitHub Actions", "Terraform", "Kubernetes", "OpenTelemetry"]
+      }
+    ]
+  }
+}

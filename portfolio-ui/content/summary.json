@@ -1,0 +1,27 @@
+{
+  "eyebrow": "01 / Approach",
+  "title": "Built for contention & clarity.",
+  "copy": "Senior Analyst at Deutsche Bank.",
+  "principles": [
+    {
+      "icon": "shield",
+      "title": "Safe by design",
+      "body": "Ordered locks & idempotency."
+    },
+    {
+      "icon": "activity",
+      "title": "Observable",
+      "body": "Traces & RUM on day one."
+    },
+    {
+      "icon": "layers",
+      "title": "Zero drift",
+      "body": "GitOps & automated gates."
+    },
+    {
+      "icon": "sparkles",
+      "title": "Grounded AI",
+      "body": "RAG evidence, not black boxes."
+    }
+  ]
+}

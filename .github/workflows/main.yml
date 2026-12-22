@@ -14,7 +14,7 @@ on:
         default: 'dev'
         required: true
       service:
-        description: 'Folder name(s) comma-separated (e.g. 03-fintech-banking-core,banking-ui) or all'
+        description: 'Folder name(s) comma-separated (e.g. 03-fintech-banking-core,banking-ui,portfolio-ui) or all'
         type: string
         default: 'all'
       push-images:

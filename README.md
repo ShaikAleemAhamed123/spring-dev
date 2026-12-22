@@ -15,6 +15,7 @@ A Maven multi-module Spring Boot 3 (Java 21) workspace uniting shared common lib
 | [`03-fintech-banking-core`](./03-fintech-banking-core) | `com.fintech.banking:fintech-banking-core` | `8083` | **Retail Banking Core** (Google signup/signin with idempotent provisioning, accounts/balances/ledger, idempotent deposits/withdrawals/transfers, ascending-ID locks, `REQUIRES_NEW` audits, shared mail notifications, `ProblemDetail`, metrics) |
 | [`fintech-ui`](./fintech-ui) | React + shadcn/ui | `5173` | **Frontend Console** connecting to 01 and 02 (`no-auth` / Bearer `test-auth` & `auth`) |
 | [`banking-ui`](./banking-ui) | React + shadcn/ui | `5174` | **Banking Console** connecting to 03 (Google sign-in / Bearer fallback, accounts, deposits/withdrawals, transfers, ledger, diagnostics) |
+| [`portfolio-ui`](./portfolio-ui) | React + shadcn/ui (`runtime: static`) | `5175` | **Developer Portfolio** (JSON-driven, Zod build-time validation, 3 themes, SVG architecture schematics, `⌘K` palette, pluggable contact transport, Render Static CDN) |
 
 ## Quick Start
 
@@ -36,6 +37,7 @@ mvn -pl 03-fintech-banking-core spring-boot:run -Dspring-boot.run.profiles=local
 # Run the React + shadcn/ui frontends (expect backends on 8081/8082 and 8083)
 cd ~/dev/fintech-ui && npm run dev
 cd ~/dev/banking-ui && npm run dev
+cd ~/dev/portfolio-ui && npm run dev
 ```
 
 ## CI/CD & Render Deployment (GHCR)
